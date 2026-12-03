@@ -526,6 +526,7 @@ export function StatsScreen() {
   const sliceOf = (k: string) => (byDist ? metres[k] ?? 0 : totals[k]);
   const shareText = (k: string) => (shareMode === 'pct' ? pct(totals[k] / (sum || 1)) : shareMode === 'time' ? hhmm(totals[k]) : metres[k] ? km(metres[k], 1) : '—');
   const ref = st.reference;
+  const recentN = disc === 'RUN' || disc === 'BIKE' || disc === 'SWIM' ? 6 : 8;
   const refText = (v: number) => (disc === 'RUN' ? num(v * 3.6, 1) + NBSP + $t("km/h") : disc === 'SWIM' ? mmss(100 / v) + NBSP + '/100' + NBSP + 'm' : num(v, 0) + NBSP + 'W');
   return (
     <div className="screen" data-screen="stats">
@@ -607,10 +608,11 @@ export function StatsScreen() {
                 </>) : <p className="t-caption c-moderate">{$t("Aucune valeur enregistrée. Le coach peut programmer un test.")}</p>}
               </section>
             )}
+            {/* ordinateur : avec la carte de référence à droite, 6 séances suffisent pour que les deux colonnes finissent à la même hauteur */}
             <section className="stack-8 dspan-7" aria-label={$t("Journal de la discipline")}>
               <h2 className="t-h3">{$t("Dernières séances")}</h2>
               <ul className="op-list" style={{ margin: 0 }}>
-                {st.sessions.slice(0, 8).map((s) => (
+                {st.sessions.slice(0, recentN).map((s) => (
                   <li key={s.id} className="op-item">
                     <button type="button" className="op-row" onClick={() => navigate('/seances/' + s.id)}>
                       <DiscIcon d={s.discipline} sub={s.subSport} />
@@ -620,7 +622,7 @@ export function StatsScreen() {
                   </li>
                 ))}
               </ul>
-              {st.sessions.length > 8 && <button type="button" className="btn btn-tertiary" onClick={() => navigate('/seances')}>{$t("Tout le journal")}</button>}
+              {st.sessions.length > recentN && <button type="button" className="btn btn-tertiary" onClick={() => navigate('/seances')}>{$t("Tout le journal")}</button>}
             </section>
             </div>
           </>
