@@ -51,6 +51,8 @@ export interface SessionChartProps {
   /** le graphique est tourné d'un quart de tour (plein écran, téléphone tenu droit) */
   rotated?: boolean;
   avgWord?: string;
+  /** courbe d'allure (s par km ou par 100 m) : la moyenne d'une plage se fait sur la vitesse (distance ÷ temps), pas sur l'allure ; vaut 1000 ou 100 */
+  harmonic?: number;
 }
 
 export function SessionChart(p: SessionChartProps) {
@@ -122,8 +124,12 @@ export function SessionChart(p: SessionChartProps) {
   const stats = useMemo(() => {
     if (!sel) return null;
     const inRange = pts.filter((q) => q.x >= sel[0] && q.x <= sel[1]);
-    return inRange.length ? rangeStats(inRange, -Infinity, Infinity, cap) : null;
-  }, [sel, pts, cap]);
+    if (!inRange.length) return null;
+    const h = p.harmonic;
+    if (!h) return rangeStats(inRange, -Infinity, Infinity, cap);
+    const r = rangeStats(inRange.map((q) => ({ t: q.x, v: h / Math.max(1, q.v) })), -Infinity, Infinity, cap);
+    return r ? { avg: h / r.avg, min: h / r.max, max: h / r.min, seconds: r.seconds } : null;
+  }, [sel, pts, cap, p.harmonic]);
 
   // tracé : au plus une mesure par pixel (moyenne du paquet) pour rester fluide sur 6 h de sortie
   const line = useMemo(() => {
@@ -234,7 +240,7 @@ export function ChartPanel(p: ChartPanelProps) {
   const portrait = win.h > win.w;
   const FW = portrait ? win.h : win.w, FH = portrait ? win.w : win.h;
   const bands = zones ? p.bands : undefined;
-  const common = { pts: p.pts, xKind: p.xKind, valueText: p.valueText, tickText: p.tickText, inverted: p.inverted, color: p.color, avg: p.avg, cap: p.cap, domain: p.domain, tickStep: p.tickStep, label: p.label, avgWord: p.avgWord, bands };
+  const common = { pts: p.pts, xKind: p.xKind, valueText: p.valueText, tickText: p.tickText, inverted: p.inverted, color: p.color, avg: p.avg, cap: p.cap, domain: p.domain, tickStep: p.tickStep, label: p.label, avgWord: p.avgWord, harmonic: p.harmonic, bands };
   return (
     <div className="stack-8" data-component="ChartPanel">
       <div className="between baseline">

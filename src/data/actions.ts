@@ -230,9 +230,25 @@ export function setNutriSession(plannedId: string, patch: { hot?: boolean; inten
 /** Aliments choisis par l'athlète pour un moment du plan (`null` = retour au calcul ; sans identifiant de moment : tout le plan). */
 export function setNutriEdit(plannedId: string, eventId: string | null, list: { foodId: string; qty: number }[] | null): void {
   putNutri(plannedId, (c) => {
-    if (eventId === null) { const { edits: _e, ...rest } = c; void _e; return rest; }
+    if (eventId === null) { const { edits: _e, times: _t, ...rest } = c; void _e; void _t; return rest; }
     const edits = { ...(c.edits ?? {}) };
     if (list === null) delete edits[eventId]; else edits[eventId] = list;
+    return { ...c, edits };
+  });
+}
+/** Heure du repas d'avant ou d'après choisie par l'athlète (minutes depuis le début de la séance ; `null` = heure du calcul). */
+export function setNutriTime(plannedId: string, eventId: string, atMin: number | null): void {
+  putNutri(plannedId, (c) => {
+    const times = { ...(c.times ?? {}) };
+    if (atMin === null) delete times[eventId]; else times[eventId] = atMin;
+    return { ...c, times };
+  });
+}
+/** Plusieurs moments d'un coup (déplacer une prise = vider l'ancien moment et remplir le nouveau) : `null` rend le moment au calcul. */
+export function setNutriEdits(plannedId: string, patch: Record<string, { foodId: string; qty: number }[] | null>): void {
+  putNutri(plannedId, (c) => {
+    const edits = { ...(c.edits ?? {}) };
+    for (const [k, v] of Object.entries(patch)) { if (v === null) delete edits[k]; else edits[k] = v; }
     return { ...c, edits };
   });
 }
@@ -351,7 +367,7 @@ export function resetSleepNight(nightDate: string): Snapshot {
   return s;
 }
 
-// ------------------------------------------------------------------ pas, étages, calories : correction d'un jour d'après Garmin Connect
+// ------------------------------------------------------------------ pas, calories : correction d'un jour d'après Garmin Connect
 export interface EnergyEdit { steps?: number | null; floors?: number | null; activeKcal?: number | null; totalKcal?: number | null }
 /** Corrige un jour : seules les valeurs fournies sont écrites et marquées « à la main » ; la montre ne les écrase plus. */
 export function saveEnergyDay(day: string, v: EnergyEdit): Snapshot {

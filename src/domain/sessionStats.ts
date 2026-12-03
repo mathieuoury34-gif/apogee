@@ -84,6 +84,18 @@ export function distanceCurve(speed: Series, distanceM: number | null): { t: num
   return out.map((p) => ({ t: p.t, d: p.d * k }));
 }
 
+/**
+ * Facteur qui recale la courbe de vitesse sur la distance officielle de la séance (la somme vitesse × temps s'en écarte de quelques %).
+ * La courbe d'allure, les moyennes de plage et l'encadré des étapes l'appliquent tous : ils donnent alors les mêmes chiffres.
+ */
+export function speedScale(speed: Series, distanceM: number | null): number {
+  const c = distanceCurve(speed, null);
+  if (!c || !distanceM) return 1;
+  const raw = c[c.length - 1].d;
+  const k = raw > 0 ? distanceM / raw : 1;
+  return Number.isFinite(k) && k > 0.5 && k < 2 ? k : 1;
+}
+
 /** Distance (m) à l'instant `t` par interpolation de la courbe cumulée. */
 export function distanceAt(curve: { t: number; d: number }[], t: number): number {
   if (t <= curve[0].t) return 0;
@@ -97,14 +109,20 @@ export function distanceAt(curve: { t: number; d: number }[], t: number): number
 
 // ------------------------------------------------------------------ résumé d'une plage (sélection sur le graphique)
 export interface RangeStats { avg: number; min: number; max: number; seconds: number }
-/** Moyenne pondérée par la durée de chaque mesure (une mesure vaut jusqu'à la suivante, au plus `cap` secondes). `null` s'il n'y a rien dans la plage. */
+/**
+ * Moyenne pondérée par la durée : une mesure vaut de son instant jusqu'à la suivante (au plus `cap` secondes), et seule la part qui
+ * recouvre [from, to] compte. Ainsi la mesure juste avant `from` pèse pour le temps qu'elle couvre dans la plage (sans cela, une plage
+ * courte sur une courbe espacée de 5 à 10 s s'écarte de plusieurs unités). `min` et `max` portent sur les mesures qui y contribuent.
+ * `null` s'il n'y a rien dans la plage.
+ */
 export function rangeStats(pts: { t: number; v: number }[], from: number, to: number, cap: number): RangeStats | null {
   let sum = 0, w = 0, min = Infinity, max = -Infinity;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
-    if (p.t < from || p.t > to) continue;
+    if (p.t > to) break;
     const next = pts[i + 1];
-    const dt = Math.min(cap, next ? Math.min(next.t, to) - p.t : 1);
+    const end = Math.min(to, p.t + cap, next ? next.t : p.t + 1);
+    const dt = end - Math.max(from, p.t);
     if (dt <= 0) continue;
     sum += p.v * dt; w += dt;
     if (p.v < min) min = p.v;

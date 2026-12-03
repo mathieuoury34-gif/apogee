@@ -10,7 +10,7 @@ import { ZONE_COLOR, ZoneRows, ZoneScale } from '../ui/zoneviz';
 import { SplitBars } from '../ui/charts2';
 import { cleanHr } from '../domain/hr';
 import { sessionDay } from '../domain/load';
-import { distanceAt, distanceCurve, hrView, rangeStats, speedStats } from '../domain/sessionStats';
+import { distanceAt, distanceCurve, hrView, rangeStats, speedScale, speedStats } from '../domain/sessionStats';
 import { KCAL_J, paceOf } from '../domain/stats';
 import { polarSplit } from '../domain/zones';
 import { applyEdit, overlaySteps, timedSteps, validEdit, type StepResult } from '../domain/plannedSteps';
@@ -58,15 +58,17 @@ export function SessionAnalysis({ s, children }: { s: ActualSession; children?: 
   // ---- vitesse / allure
   const kindSpeed = s.discipline === 'BIKE' || s.discipline === 'OTHER';
   const perHundred = s.discipline === 'SWIM';
+  const kScale = useMemo(() => (speed && s.discipline !== 'STRENGTH' ? speedScale(speed, s.distanceM) : 1), [speed, s.distanceM, s.discipline]);
   const spPts: ChartPt[] = useMemo(() => {
     if (!speed || speed.length < 20 || s.discipline === 'STRENGTH') return [];
     const v = speed.filter((p) => Number.isFinite(p[1]) && p[1] >= 0 && p[1] <= 35).sort((a, b) => a[0] - b[0]);
-    const sm = smooth(v.map((p) => p[1]), 5);
+    // même recalage sur la distance officielle que l'encadré des étapes : la courbe et les moyennes donnent les mêmes chiffres
+    const sm = smooth(v.map((p) => p[1] * kScale), 5);
     return v.map((p, i) => {
       const val = kindSpeed ? sm[i] * 3.6 : Math.min(perHundred ? 300 : 720, sm[i] > 0.05 ? (perHundred ? 100 : 1000) / sm[i] : (perHundred ? 300 : 720));
       return { x: xs(p[0]), t: p[0], v: val };
     });
-  }, [speed, kind, curve, start, kindSpeed, perHundred, s.discipline]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [speed, kind, curve, start, kindSpeed, perHundred, s.discipline, kScale]); // eslint-disable-line react-hooks/exhaustive-deps
   const spVals = spPts.map((p) => p.v).sort((a, b) => a - b);
   let spDomain: [number, number] = [0, 10], spStep = 5;
   if (spVals.length) {
@@ -77,7 +79,7 @@ export function SessionAnalysis({ s, children }: { s: ActualSession; children?: 
   const avgSpeedKmh = s.distanceM && s.durationSec ? (s.distanceM / s.durationSec) * 3.6 : null;
   const spAvg = kindSpeed ? avgSpeedKmh : avgPace;
   const spFmt = (v: number) => (kindSpeed ? num(v, 1) + NBSP + 'km/h' : mmss(v) + NBSP + (perHundred ? '/100' + NBSP + 'm' : '/km'));
-  const bestPace = sp?.maxMs ? (perHundred ? 100 : 1000) / sp.maxMs : null;
+  const bestPace = sp?.maxMs ? (perHundred ? 100 : 1000) / (sp.maxMs * kScale) : null;
 
   // ---- étapes de la séance prévue (si toutes au temps), tours et séries de la montre
   const link = d.links.byActual.get(s.id);
@@ -121,12 +123,12 @@ export function SessionAnalysis({ s, children }: { s: ActualSession; children?: 
   if (s.discipline !== 'STRENGTH') {
     if (s.discipline === 'BIKE' || s.discipline === 'OTHER') {
       add($t("Vitesse moyenne"), avgSpeedKmh ? speedKmh(avgSpeedKmh / 3.6) : null);
-      add($t("Vitesse maximale"), sp?.maxMs ? speedKmh(sp.maxMs) : null);
+      add($t("Vitesse maximale"), sp?.maxMs ? speedKmh(sp.maxMs * kScale) : null);
     } else {
       add($t("Allure moyenne"), avgPace ? paceFor(avgPace, s.discipline) : null);
       add($t("Meilleure allure"), bestPace ? paceFor(bestPace, s.discipline) : null);
       add($t("Vitesse moyenne"), avgSpeedKmh ? speedKmh(avgSpeedKmh / 3.6) : null);
-      add($t("Vitesse maximale"), sp?.maxMs ? speedKmh(sp.maxMs) : null);
+      add($t("Vitesse maximale"), sp?.maxMs ? speedKmh(sp.maxMs * kScale) : null);
     }
   }
   const timing: [string, string | null][] = [[$t("Durée totale"), duration(s.durationSec)]];
@@ -152,8 +154,8 @@ export function SessionAnalysis({ s, children }: { s: ActualSession; children?: 
           <Info>{$t("Un doigt posé ou glissé : l’instant et la valeur. Deux doigts posés : la zone entre eux est sélectionnée et on lit la moyenne (par exemple la FC moyenne entre ces deux instants). À la souris : glisser pour sélectionner. Le bouton « Zones de FC » colore les zones (Karvonen). L’axe en distance se calcule avec la courbe de vitesse.")}</Info>
           {showHr && <ChartPanel title={$t("Fréquence cardiaque")} pts={hrPts} xKind={kind} valueText={(v) => num(v, 0) + NBSP + 'bpm'} color={HR_COLOR} avg={s.avgHrBpm ?? (hv?.avg ?? null)} cap={120} domain={[hrLo, hrHi]} tickStep={20} bands={bands} label={$t("Fréquence cardiaque pendant la séance")}
             heads={[{ value: bpm(Math.round(s.avgHrBpm ?? hv?.avg ?? 0)), label: $t("Moyenne") }, { value: bpm(s.maxHrBpm), label: $t("Maximum") }]} />}
-          {showSpeed && <ChartPanel title={kindSpeed ? $t("Vitesse") : $t("Allure")} pts={spPts} xKind={kind} valueText={spFmt} tickText={kindSpeed ? undefined : mmss} inverted={!kindSpeed} color="var(--info-icon)" avg={spAvg} cap={30} domain={spDomain} tickStep={spStep} label={kindSpeed ? $t("Vitesse pendant la séance") : $t("Allure pendant la séance")}
-            avgWord={$t("Moyenne")} heads={[{ value: spAvg ? spFmt(spAvg) : '—', label: $t("Moyenne") }, { value: kindSpeed ? (sp?.maxMs ? speedKmh(sp.maxMs) : '—') : bestPace ? spFmt(bestPace) : '—', label: kindSpeed ? $t("Maximum") : $t("Meilleure") }]} />}
+          {showSpeed && <ChartPanel title={kindSpeed ? $t("Vitesse") : $t("Allure")} pts={spPts} xKind={kind} valueText={spFmt} tickText={kindSpeed ? undefined : mmss} inverted={!kindSpeed} color="var(--info-icon)" avg={spAvg} harmonic={kindSpeed ? undefined : perHundred ? 100 : 1000} cap={30} domain={spDomain} tickStep={spStep} label={kindSpeed ? $t("Vitesse pendant la séance") : $t("Allure pendant la séance")}
+            avgWord={$t("Moyenne")} heads={[{ value: spAvg ? spFmt(spAvg) : '—', label: $t("Moyenne") }, { value: kindSpeed ? (sp?.maxMs ? speedKmh(sp.maxMs * kScale) : '—') : bestPace ? spFmt(bestPace) : '—', label: kindSpeed ? $t("Maximum") : $t("Meilleure") }]} />}
         </InfoCard>
       )}
 

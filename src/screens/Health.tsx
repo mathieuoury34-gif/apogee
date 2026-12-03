@@ -159,7 +159,7 @@ function WatchKv({ st }: { st: ReturnType<typeof useWatchStats> }) {
 
 type DiagKind = { records?: number; overlaps?: number; lastEnd?: number; days?: { day: string; raw: number; clean: number; mod?: number }[]; error?: string; agg?: { day: string; v: number | null }[]; aggError?: string };
 type Diag = { origins?: string[]; apps?: { app: string; steps: number }[]; kinds?: Record<string, DiagKind>; stepsError?: string; stepsOrigins?: string[] };
-const DIAG_KINDS: [string, string][] = [['steps', $t("Pas")], ['floors', $t("Étages")], ['active', $t("Calories actives (kcal)")], ['total', $t("Calories totales (kcal)")]];
+const DIAG_KINDS: [string, string][] = [['steps', $t("Pas")], ['active', $t("Calories actives (kcal)")], ['total', $t("Calories totales (kcal)")]];
 
 /** Ce que Garmin dépose réellement dans Health Connect sur les 7 derniers jours, pour comprendre un écart avec Garmin Connect. */
 export function GarminDiagnostic() {

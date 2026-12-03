@@ -1,4 +1,4 @@
-// Correction d'un jour d'après Garmin Connect : pas, étages, calories, sommeil. Le même éditeur sert les boutons « Saisir / Modifier »
+// Correction d'un jour d'après Garmin Connect : pas, calories, sommeil. Le même éditeur sert les boutons « Saisir / Modifier »
 // des cartes (une ou deux parties) et le formulaire du point de la semaine (les quatre). Seules les valeurs changées sont écrites ;
 // une valeur saisie n'est plus écrasée par la montre, et « Rétablir » la lui rend.
 import { $t } from '../i18n';
@@ -73,10 +73,9 @@ export function useDayFix(day0: string, parts: FixPart[], pick = false) {
       {pick
         ? <DateField label={$t("Jour à corriger")} value={day} max={d.today} onChange={setDay} />
         : <span className="t-strong">{day === d.today ? $t("Aujourd’hui") : dateFr(day)}</span>}
-      {(has('steps') || has('floors')) && (
+      {has('steps') && (
         <div className="grid-2">
           {has('steps') && num2($t("Pas"), 'steps', 'pas')}
-          {has('floors') && num2($t("Étages"), 'floors', $t("étages"))}
         </div>
       )}
       {has('kcal') && (

@@ -10,11 +10,12 @@ import { navigate } from '../ui/router';
 import { native } from '../native/bridge';
 import { useLocalSheet } from '../ui/menu';
 import { useCalc, usePrefs } from '../data/store';
-import { setNutriBell, setNutriEdit, setNutriSession } from '../data/actions';
+import { setNutriBell, setNutriSession } from '../data/actions';
+import { NutritionEditor } from './NutritionEditor';
 import { today } from '../domain/dates';
-import { CATEGORIES, carbsOf, foodIcon, fracText, resolveBank, stepOf as foodStep, type BankFood } from '../domain/foods';
+import { foodIcon, resolveBank, type BankFood } from '../domain/foods';
 import { checkPlan, isDrinkEv, isSlotEv, intakeText, leadText, nutritionForSession, phaseState, qtyText, scaleIntake, type Check, type Intake, type Level, type NutriEvent, type NutriPlan } from '../domain/nutrition';
-import { DISCIPLINE_LABEL, duration } from '../ui/format';
+import { DISCIPLINE_LABEL } from '../ui/format';
 import type { PlannedSession } from '../domain/types';
 
 export const LEVEL_LABEL = (l: Level) => (l === 'easy' ? $t("Facile") : l === 'moderate' ? $t("Modérée") : $t("Intense"));
@@ -33,7 +34,6 @@ export function whenText(e: NutriEvent, D: number): string {
   if (rel <= 0) return e.toMin !== undefined ? $t("dès la fin, sous {0}", { 0: leadText(e.toMin - e.atMin) }) : $t("dès la fin");
   return $t("{0} après la fin", { 0: leadText(rel) });
 }
-const fmtQ = (q: number) => fracText(q);
 const textIcon = (e: NutriEvent) => (e.id === 'b-caf' ? 'f-coffee' : e.id.endsWith('fluid') || isDrinkEv(e) ? 'f-droplet' : 'f-utensils');
 
 // ------------------------------------------------------------------ frise
@@ -98,79 +98,6 @@ function CheckLine({ c }: { c: Check }) {
       <Icon name={c.state === 'ok' ? 'ok' : 'warn'} size={16} style={{ flex: 'none', marginTop: 1 }} />
       <span>{$t("{0} : {1} {2} (conseil {3} {2})", { 0: c.label, 1: c.got, 2: c.unit, 3: range })}{gap}</span>
     </span>
-  );
-}
-
-// ------------------------------------------------------------------ éditeur des aliments
-const EDITABLE = (e: NutriEvent) => e.id === 'b-meal' || isDrinkEv(e) || isSlotEv(e) || e.id === 'a-prot' || e.id === 'a-meal' || e.id === 'a-fast';
-const stepOf = (f?: BankFood) => (f ? foodStep(f) : 1);
-
-function EditorSheet({ p, sh }: { p: PlannedSession; sh: ReturnType<typeof useLocalSheet> }) {
-  const { data, d } = useCalc();
-  const bank = resolveBank(data);
-  const byId = new Map(resolveBank(data, true).map((f) => [f.id, f]));
-  const n = nutritionForSession(data, d.refsAt(p.plannedDate), p, bank, today(), (id) => d.links.byPlanned.has(id));
-  const [adding, setAdding] = useState<string | null>(null);
-  const [cat, setCat] = useState<string>('bar');
-  const plan = n.plan;
-  if (!plan) return null;
-  const checks = checkPlan(plan);
-  const hasEdits = Object.keys((data.nutri[p.id] && !data.nutri[p.id].deleted ? data.nutri[p.id].edits : undefined) ?? {}).length > 0;
-  const cur = (e: NutriEvent) => e.items.map((x) => ({ foodId: x.foodId, qty: Math.round(x.qty * 100) / 100 }));
-  const step = (e: NutriEvent, i: number, dir: 1 | -1) => { const l = cur(e); const q = Math.round((l[i].qty + dir * stepOf(byId.get(l[i].foodId))) * 1000) / 1000; if (q < 0.04) l.splice(i, 1); else l[i].qty = q; setNutriEdit(p.id, e.id, l); };
-  const drop = (e: NutriEvent, i: number) => { const l = cur(e); l.splice(i, 1); setNutriEdit(p.id, e.id, l); };
-  const add = (e: NutriEvent, f: BankFood) => { const l = cur(e); const ex = l.find((x) => x.foodId === f.id); if (ex) ex.qty = Math.round((ex.qty + stepOf(f)) * 1000) / 1000; else l.push({ foodId: f.id, qty: stepOf(f) }); setNutriEdit(p.id, e.id, l); setAdding(null); };
-  const opening = (e: NutriEvent) => { setAdding(adding === e.id ? null : e.id); setCat(e.phase === 'before' ? 'before' : e.phase === 'after' ? 'after' : isDrinkEv(e) ? 'drink' : 'bar'); };
-  const events = plan.events.filter(EDITABLE);
-  return (
-    <Sheet title={$t("Adapter l’alimentation")} onClose={sh.hide} full head={<span className="t-caption c-moderate">{DISCIPLINE_LABEL[p.discipline]} · {duration(plan.minutes * 60)}</span>}
-      footer={<div className="row wrap" style={{ gap: 'var(--space-8)' }}>
-        <button type="button" className="btn btn-primary grow" onClick={sh.hide}>{$t("Terminé")}</button>
-        {hasEdits && <button type="button" className="btn btn-secondary" onClick={() => { setNutriEdit(p.id, null, null); showToast($t("Retour au calcul")); }}>{$t("Revenir au calcul")}</button>}
-      </div>}>
-      <div className="stack" style={{ gap: 'var(--space-12)', paddingBottom: 'var(--space-16)' }}>
-        <div className="stack" style={{ gap: 6, padding: 'var(--space-12)', borderRadius: 'var(--radius-12)', background: 'var(--bg-grey-minimal)' }}>
-          <span className="t-strong">{$t("Apports par rapport au conseil")}</span>
-          {checks.length === 0 && <span className="t-caption c-moderate">{$t("Rien à contrôler pour cette séance.")}</span>}
-          {checks.map((c) => <CheckLine key={c.phase + c.key} c={c} />)}
-        </div>
-        {events.map((e) => (
-          <div key={e.id} className="stack" style={{ gap: 'var(--space-8)', paddingLeft: 'var(--space-12)', borderLeft: `4px solid ${PHASE[e.phase].fg}` }}>
-            <span className="t-caption c-moderate">{PHASE[e.phase].label()} · {whenText(e, plan.minutes)}{isDrinkEv(e) ? ' · ' + $t("par heure") : ''}{e.times ? ' · ' + $t("{0} fois", { 0: e.times }) : ''}</span>
-            {e.items.map((x, i) => {
-              const f = byId.get(x.foodId);
-              return (
-                <div key={x.foodId} className="row" style={{ gap: 'var(--space-8)' }}>
-                  <span className="nico"><Icon name={f ? foodIcon(f) : 'f-utensils'} size={18} /></span>
-                  <span className="stack grow" style={{ gap: 0 }}><span className="t-strong">{x.name}</span><span className="t-caption c-neutral">{x.unit}{x.ml > 0 ? '' : ''}</span></span>
-                  <button type="button" className="icon-btn" aria-label={$t("Moins")} onClick={() => step(e, i, -1)}><Icon name="minus" size={20} /></button>
-                  <span className="t-strong" style={{ minWidth: 52, textAlign: 'center' }}>{x.ml > 0 ? Math.round(x.ml / 10) * 10 + ' ml' : fmtQ(x.qty)}</span>
-                  <button type="button" className="icon-btn" aria-label={$t("Plus")} onClick={() => step(e, i, 1)}><Icon name="plus" size={20} /></button>
-                  <button type="button" className="icon-btn neutral" aria-label={$t("Retirer")} onClick={() => drop(e, i)}><Icon name="trash" size={20} /></button>
-                </div>
-              );
-            })}
-            {e.items.length === 0 && <span className="t-caption c-moderate">{e.text ?? $t("Aucun aliment")}</span>}
-            <button type="button" className="btn btn-tertiary" style={{ alignSelf: 'flex-start' }} aria-expanded={adding === e.id} onClick={() => opening(e)}><Icon name="plus" size={18} />{$t("Ajouter un aliment")}</button>
-            {adding === e.id && (
-              <div className="stack" style={{ gap: 'var(--space-8)' }}>
-                <div className="row wrap" style={{ gap: 'var(--space-6)' }}>
-                  {CATEGORIES().map((c) => <button key={c.id} type="button" className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.label}</button>)}
-                </div>
-                {bank.filter((f) => f.category === cat).map((f) => (
-                  <button key={f.id} type="button" className="row-btn" onClick={() => add(e, f)}>
-                    <span className="nico"><Icon name={foodIcon(f)} size={18} /></span>
-                    <span className="stack grow" style={{ gap: 0, textAlign: 'left' }}><span className="t-strong">{f.builtin ? $t(f.name) : f.name}</span><span className="t-caption c-moderate">{f.builtin ? $t(f.unit) : f.unit} · {$t("{0} g de glucides", { 0: Math.round(carbsOf(f)) })}</span></span>
-                    <Icon name="plus" size={18} />
-                  </button>
-                ))}
-                {bank.filter((f) => f.category === cat).length === 0 && <span className="t-caption c-moderate">{$t("Aucun favori dans cette catégorie.")}</span>}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </Sheet>
   );
 }
 
@@ -296,7 +223,7 @@ export function NutritionCard({ p }: { p: PlannedSession }) {
         </>
       )}
       {bellSh.open && bellFor && plan && <BellSheet p={p} e={bellFor} plan={plan} sh={bellSh} current={bellFor.bell ? bells[bellFor.bell] : undefined} />}
-      {editSh.open && <EditorSheet p={p} sh={editSh} />}
+      {editSh.open && <NutritionEditor p={p} sh={editSh} />}
     </InfoCard>
   );
 }

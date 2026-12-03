@@ -2,7 +2,7 @@
 // Les valeurs sont manipulées dans une unité entière d'affichage (secondes, dixièmes de km/h, dixièmes de kg, watts, bpm, %…) ;
 // `toDisp` / `fromDisp` font le lien avec ce que stocke le bloc (m/s pour la vitesse, kg pour la charge).
 import { $t } from '../i18n';
-import { DurationWheel, IntWheel, MeterWheel, SplitWheel, WheelField } from './kit';
+import { DistWheel, DurationWheel, IntWheel, MeterWheel, SplitWheel, WheelField } from './kit';
 import { NBSP, mmss, parseNum, toInput } from './format';
 import type { Block, PlannedDiscipline } from '../domain/types';
 export { defaultDisp, fromDisp, toDisp } from './targetUnits';
@@ -12,7 +12,7 @@ type Type = Block['targetType'];
 export function MeasureWheel({ measure, value, onChange, discipline }: { measure: 'TIME' | 'DISTANCE' | 'REPS'; value: number; onChange: (v: number) => void; discipline: PlannedDiscipline | 'OTHER' }) {
   if (measure === 'TIME') return <DurationWheel value={value} onChange={onChange} label={$t("Durée")} />;
   if (measure === 'REPS') return <IntWheel value={value} onChange={onChange} label={$t("Répétitions")} min={1} max={100} unit={$t("rép.")} />;
-  return <SplitWheel value={value} onChange={onChange} label={$t("Distance")} base={1000} hiMax={99} hiUnit="km" loUnit="m" loStep={discipline === 'SWIM' ? 25 : 10} loPad={1} />;
+  return <DistWheel value={value} onChange={onChange} label={$t("Distance")} hiMax={99} loStep={discipline === 'SWIM' ? 25 : 5} />;
 }
 
 /** Roulette d'une valeur d'intensité (valeur ou borne). */
@@ -62,10 +62,10 @@ export function IntField({ label, value, onChange, clearable, min, max, step = 1
     wheel={(d, set) => <IntWheel value={d} onChange={set} label={label} min={min} max={max} step={step} unit={unit} />} />;
 }
 
-/** Dénivelé (ou toute altitude) au mètre près : centaines + 0–99. */
-export function MeterField({ label, value, onChange, clearable, max = 9000, initial = 0 }: FieldBase<number> & { max?: number; initial?: number }) {
-  return <WheelField<number> label={label} value={value ?? initial} onChange={onChange} text={value === null ? DASH : Math.round(value).toLocaleString('fr-FR').replace(/[  ]/g, NBSP) + NBSP + 'm'} onClear={clearable && value !== null ? () => onChange(null) : undefined}
-    wheel={(d, set) => <MeterWheel value={d} onChange={set} label={label} max={max} />} />;
+/** Dénivelé (ou toute altitude) au mètre près : centaines puis 00–99 (125 m = « 1 | 25 »). */
+export function MeterField({ label, value, onChange, clearable, max = 9000, initial = 0, unit = 'm' }: FieldBase<number> & { max?: number; initial?: number; unit?: string }) {
+  return <WheelField<number> label={label} value={value ?? initial} onChange={onChange} text={value === null ? DASH : Math.round(value).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, NBSP) + NBSP + unit} onClear={clearable && value !== null ? () => onChange(null) : undefined}
+    wheel={(d, set) => <MeterWheel value={d} onChange={set} label={label} max={max} unit={unit} />} />;
 }
 
 /** Nombre à `decimals` décimales (km, kg, VO₂max, km/h…) : unités puis dixièmes (ou centièmes). */
@@ -76,10 +76,10 @@ export function DecField({ label, value, onChange, clearable, unit = '', hiMax =
 }
 
 /** Distance en mètres, à la roulette « km » + « m ». */
-export function DistanceField({ label, value, onChange, clearable, hiMax = 99, loStep = 10, initial = 0, meters = false }: FieldBase<number> & { hiMax?: number; loStep?: number; initial?: number; meters?: boolean }) {
+export function DistanceField({ label, value, onChange, clearable, hiMax = 99, loStep = 5, initial = 0, meters = false }: FieldBase<number> & { hiMax?: number; loStep?: number; initial?: number; meters?: boolean }) {
   const text = value === null ? DASH : meters ? Math.round(value).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, NBSP) + NBSP + 'm' : toInput(value / 1000, value % 1000 === 0 ? 0 : value % 100 === 0 ? 1 : 2) + NBSP + 'km';
   return <WheelField<number> label={label} value={value ?? initial} onChange={onChange} text={text} onClear={clearable && value !== null ? () => onChange(null) : undefined}
-    wheel={(d, set) => <SplitWheel value={d} onChange={set} label={label} base={1000} hiMax={hiMax} hiUnit="km" loUnit="m" loStep={loStep} loPad={1} />} />;
+    wheel={(d, set) => <DistWheel value={d} onChange={set} label={label} hiMax={hiMax} loStep={loStep} />} />;
 }
 
 /** Allure en secondes par km (ou par 100 m) : minutes + secondes. */

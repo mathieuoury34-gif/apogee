@@ -89,6 +89,8 @@ export interface NutriInput {
   recovery?: 'full' | 'light';
   /** Aliments choisis par l'athlète (identifiant du moment → liste). */
   edits?: Record<string, { foodId: string; qty: number }[]>;
+  /** Heure choisie par l'athlète pour le repas d'avant ou d'après (identifiant du moment → minutes depuis le début de la séance). */
+  times?: Record<string, number>;
   /** Enchaînement : une jambe par discipline (début et durée en minutes, transitions comprises) ; le « pendant » est calculé jambe par jambe. */
   legs?: BrickLeg[];
 }
@@ -244,6 +246,31 @@ function fillProtein(target: number, list: BankFood[]): Intake[] {
   return out;
 }
 
+/** À partir de cette durée (min), barres et gels s'alternent au lieu de tout miser sur les barres. */
+export const ALTERNATE_MIN = 90;
+/** La liste réordonnée avec une barre puis un gel en tête (les préférés d'abord), ou `null` s'il manque l'un des deux. */
+function barGelFirst(list: BankFood[]): BankFood[] | null {
+  const bar = list.find((f) => f.category === 'bar'), gel = list.find((f) => f.category === 'gel');
+  return bar && gel ? [bar, gel, ...list.filter((f) => f !== bar && f !== gel)] : null;
+}
+/**
+ * Répartit les portions d'une heure entre les prises : chaque produit reste dans sa prise (une barre, puis un gel, puis une barre…) tant que les prises
+ * restent à peu près égales en glucides ; sinon les portions sont distribuées une à une.
+ */
+function spreadPortions(portions: Intake[], slots: number): Intake[][] {
+  const groups: Intake[][] = Array.from({ length: slots }, () => []);
+  const kinds = [...new Set(portions.map((x) => x.foodId))];
+  if (kinds.length >= 2 && slots >= 2) {
+    const per = kinds.map((id) => ({ id, c: sum(portions.filter((x) => x.foodId === id), 'carbsG') })).sort((a, b) => b.c - a.c);
+    const load = new Array(slots).fill(0);
+    const owner = new Map<string, number>();
+    for (const k of per) { const g = load.indexOf(Math.min(...load)); owner.set(k.id, g); load[g] += k.c; }
+    if (Math.min(...load) > 0 && Math.max(...load) <= 1.8 * Math.min(...load)) { for (const x of portions) groups[owner.get(x.foodId) ?? 0].push(x); return groups; }
+  }
+  portions.forEach((x, idx) => groups[idx % slots].push(x));
+  return groups;
+}
+
 const inCat = (bank: BankFood[], ...cats: string[]) => bank.filter((f) => (cats as string[]).includes(f.category));
 const pick = (bank: BankFood[], id: string) => bank.find((f) => f.id === id);
 const own = (list: BankFood[]) => [...list.filter((f) => f.fav), ...list.filter((f) => !f.fav && !f.builtin), ...list.filter((f) => !f.fav && f.builtin)];
@@ -360,13 +387,18 @@ export function buildNutrition(i: NutriInput, bankAll: BankFood[], lookup: BankF
       if (Vd > carryPerH) { Vd = carryPerH; boostLimited = !!dFluid && carryPerH < dFluid[0]; }
       if (drink) { const c = drink.carbs100 / 100; if (Vd * c > T) Vd = Math.round(T / c / 50) * 50; hour.push(intake(drink, Vd / drink.massG)); }
       const R = T - sum(hour, 'carbsG');
-      // à vélo : barres d'abord (faciles à manger), gels seulement si le reste est vraiment à combler, puis fruit, pâte de fruits, bonbons
-      hour.push(...fill(R, solids(['d:bar', 'd:gel', 'd:banana', 'd:paste', 'd:candy'], ['bar', 'gel', 'fruit', 'paste', 'candy']), 3, 1, { max: (f) => (f.category === 'bar' ? 3 : maxQty(f)) }));
+      // à vélo : barres d'abord (faciles à manger), gels seulement si le reste est vraiment à combler, puis fruit, pâte de fruits, bonbons ;
+      // sur une sortie longue (≥ 1 h 30) on alterne barres et gels : moitié des glucides en barres, moitié en gels
+      const bl = solids(['d:bar', 'd:gel', 'd:banana', 'd:paste', 'd:candy'], ['bar', 'gel', 'fruit', 'paste', 'candy']);
+      const alt = D >= ALTERNATE_MIN && R >= 25 ? barGelFirst(bl) : null;
+      hour.push(...fill(R, alt ?? bl, 3, alt ? 0.5 : 1, { max: (f) => (f.category === 'bar' ? 3 : maxQty(f)) }));
     } else { // course (et reste) : gels, pâtes de fruits, bonbons ; quelques gorgées de boisson si l'effort est de qualité et court
       const sips = quality && D < 75 && drink;
       if (sips) hour.push(intake(drink!, Math.min(250, fluidMid / 2) / drink!.massG));
       const R = T - sum(hour, 'carbsG');
-      hour.push(...fill(R, solids(['d:bar', 'd:gel', 'd:paste', 'd:candy'], ['bar', 'gel', 'paste', 'candy']), 3, 0.65));
+      const rl = solids(['d:bar', 'd:gel', 'd:paste', 'd:candy'], ['bar', 'gel', 'paste', 'candy']);
+      const alt = D >= ALTERNATE_MIN && R >= 25 ? barGelFirst(rl) : null;
+      hour.push(...fill(R, alt ?? rl, 3, alt ? 0.5 : 0.65));
     }
     // sodium : ce que les produits n'apportent pas est comblé par du sel dans la boisson ou un comprimé
     if (dSodium) {
@@ -391,12 +423,13 @@ export function buildNutrition(i: NutriInput, bankAll: BankFood[], lookup: BankF
     const unitOf = (x: Intake) => { const f = pick(bank, x.foodId); return f ? Math.min(1, stepOf(f)) : 1; };
     const portions: Intake[] = solidsHour.flatMap((x) => { const u = unitOf(x); const n = Math.max(1, Math.round(x.qty / u)); return Array.from({ length: n }, () => ({ ...x, qty: u, amount: x.amount / x.qty * u, carbsG: x.carbsG / x.qty * u, sodiumMg: x.sodiumMg / x.qty * u, proteinG: x.proteinG / x.qty * u, ml: 0 })); });
     const slotsPerH = bike ? 2 : Math.min(3, Math.max(2, portions.length));
+    const groups = spreadPortions(portions, slotsPerH);
     if (portions.length || bike) {
       intervalMin = Math.round(60 / slotsPerH);
       const first = bike ? 20 : intervalMin <= 20 ? 20 : 30;
       const slots: { at: number; items: Intake[] }[] = [];
       for (let t = first, k = 0; t <= D - 10; t += intervalMin, k++) {
-        const items = portions.filter((_, idx) => idx % slotsPerH === k % slotsPerH);
+        const items = groups[k % slotsPerH];
         // portions identiques regroupées
         const merged: Intake[] = [];
         for (const it of items) { const m = merged.find((y) => y.foodId === it.foodId); if (m) { m.qty += it.qty; m.amount += it.amount; m.carbsG += it.carbsG; m.sodiumMg += it.sodiumMg; m.proteinG += it.proteinG; } else merged.push({ ...it }); }
@@ -475,12 +508,14 @@ export function buildNutrition(i: NutriInput, bankAll: BankFood[], lookup: BankF
   }
   // ================= ENCHAÎNEMENT : le « pendant » se calcule jambe par jambe (natation : rien ; vélo et course : leur propre plan)
   const legsMode = !!(i.legs && i.legs.length > 1);
+  const legInfo = new Map<number, { disc: BrickLeg['disc']; off: number; minutes: number }>();
   if (i.legs && legsMode) {
     const kept = events.filter((e) => e.phase !== 'during');
     events.length = 0; events.push(...kept);
     notes.splice(notesDuring, notesDuringEnd - notesDuring);
     const fuel = i.legs.filter((l) => l.disc !== 'SWIM' && l.disc !== 'STRENGTH' && l.minutes >= 1);
-    const parts = fuel.map((l, k) => ({ l, k, p: buildNutrition({ ...i, discipline: l.disc, minutes: Math.round(l.minutes), legs: undefined, edits: undefined, test: false }, bankAll, lookup) }));
+    const parts = fuel.map((l, k) => ({ l, k, p: buildNutrition({ ...i, discipline: l.disc, minutes: Math.round(l.minutes), legs: undefined, edits: undefined, times: undefined, test: false }, bankAll, lookup) }));
+    parts.forEach(({ l, k }) => legInfo.set(k + 1, { disc: l.disc, off: Math.round(l.startMin), minutes: Math.round(l.minutes) }));
     const aggAll = new Map<string, Intake>();
     let totC = 0, totMin = 0, sodW = 0, fluW = 0, longest: (typeof parts)[number] | null = null;
     for (const { l, k, p } of parts) {
@@ -506,6 +541,16 @@ export function buildNutrition(i: NutriInput, bankAll: BankFood[], lookup: BankF
   // ================= CHOIX DE L'ATHLÈTE : ses aliments remplacent ceux du calcul, les totaux sont recalculés
   if (i.edits) {
     const hoursOf = (e: NutriEvent) => (e.legMin ?? D) / 60;
+    // prises ajoutées par l'athlète : un identifiant de prise (`d-45`, ou `L2-d-45` dans un enchaînement) que le calcul n'a pas produit crée un moment
+    if (!strength) for (const key of Object.keys(i.edits)) {
+      const m = /^(?:L(\d+)-)?d-(\d+)$/.exec(key);
+      if (!m || events.some((e) => e.id === key)) continue;
+      const li = m[1] ? legInfo.get(Number(m[1])) : undefined;
+      if (m[1] && !li) continue;
+      const at = Number(m[2]), len = li ? li.minutes : D;
+      if (at < 0 || at > len) continue;
+      events.push({ id: key, phase: 'during', atMin: at + (li ? li.off : 0), title: $t("Prise"), items: [], ...(li ? { leg: li.disc } : {}), carbsG: 0, proteinG: 0 });
+    }
     for (const e of events) {
       const ed = i.edits[e.id];
       if (!ed) continue;
@@ -532,6 +577,12 @@ export function buildNutrition(i: NutriInput, bankAll: BankFood[], lookup: BankF
       shopping = [...agg.values()];
       totalCarbs = sum(shopping, 'carbsG');
     }
+  }
+  if (i.times) for (const e of events) {
+    const t = i.times[e.id];
+    if (t === undefined || e.phase === 'during') continue;
+    const span = e.toMin !== undefined ? e.toMin - e.atMin : undefined;
+    e.atMin = t; if (span !== undefined) e.toMin = t + span;
   }
   events.sort((a, b) => (a.phase === b.phase ? a.atMin - b.atMin : ['before', 'during', 'after'].indexOf(a.phase) - ['before', 'during', 'after'].indexOf(b.phase)));
   return {
@@ -577,7 +628,7 @@ export function nutritionForSession(data: AppData, refs: RefValues, p: PlannedSe
   const daysToRace = race ? Math.round((Date.parse(race.raceDate + 'T12:00:00Z') - Date.parse(p.plannedDate + 'T12:00:00Z')) / 86400000) : null;
   const test = /\btest\b|\bcss\b/i.test(p.title ?? '') && minutes <= 60;
   void todayDay;
-  const plan = buildNutrition({ discipline: p.discipline, minutes, level, hot, weightKg: w?.kg ?? REF_KG, test, laterToday, nextDayQuality, daysToRace: daysToRace !== null && daysToRace > 0 ? daysToRace : null, caffeine: !!main?.caffeine, recovery: main?.recovery, edits: o?.edits, legs: legs.length > 1 ? legs.map((l) => ({ disc: l.disc, startMin: l.startMin, minutes: l.minutes })) : undefined }, bank, resolveBank(data, true));
+  const plan = buildNutrition({ discipline: p.discipline, minutes, level, hot, weightKg: w?.kg ?? REF_KG, test, laterToday, nextDayQuality, daysToRace: daysToRace !== null && daysToRace > 0 ? daysToRace : null, caffeine: !!main?.caffeine, recovery: main?.recovery, edits: o?.edits, times: o?.times, legs: legs.length > 1 ? legs.map((l) => ({ disc: l.disc, startMin: l.startMin, minutes: l.minutes })) : undefined }, bank, resolveBank(data, true));
   return { plan, guess, level, hot, reason: null };
 }
 
@@ -693,4 +744,40 @@ export function qtyText(x: Intake): string {
   if (pc) return pieceText(x.qty * pc.n, pc.noun);
   const q = Math.round(x.qty * 4) / 4;
   return q === 1 ? '1' : fracText(q) + (q >= 2 ? '×' : '');
+}
+
+// ------------------------------------------------------------------ éditeur : l'heure de chaque prise et les glucides heure par heure
+/** Minute (dans la séance ou la jambe) d'une prise d'après son identifiant : `d-45` → 45, `L2-d-45` → 45. */
+export const slotMinute = (id: string): number => Number(/d-(\d+)$/.exec(id)?.[1] ?? 0);
+/** Identifiant d'une prise à la minute `min`, dans la jambe `leg` (1, 2…) d'un enchaînement ou dans la séance entière (`null`). */
+export const slotId = (min: number, leg: number | null = null): string => (leg === null ? '' : `L${leg}-`) + 'd-' + Math.max(0, Math.round(min));
+/** Rang de la jambe d'une prise d'enchaînement (`L2-d-45` → 2), `null` hors enchaînement. */
+export const slotLeg = (id: string): number | null => { const m = /^L(\d+)-/.exec(id); return m ? Number(m[1]) : null; };
+
+export interface HourCell { fromMin: number; toMin: number; /** glucides apportés dans cette heure : prises + boisson */ carbs: number; /** part de l'heure couverte (la dernière est souvent plus courte) */ frac: number }
+/** Glucides de chaque heure de la séance : les prises qui tombent dans l'heure, plus la boisson au prorata du temps. */
+export function hourlyCarbs(plan: NutriPlan): HourCell[] {
+  const D = plan.minutes;
+  const cells: HourCell[] = [];
+  const during = plan.events.filter((e) => e.phase === 'during');
+  for (let h = 0; h * 60 < D; h++) {
+    const a = h * 60, b = Math.min(D, a + 60);
+    let c = 0;
+    for (const e of during) {
+      if (isSlotEv(e)) { if (e.atMin >= a && e.atMin < b) c += sum(e.items, 'carbsG'); }
+      else if (isDrinkEv(e)) { const from = Math.max(a, e.atMin), to = Math.min(b, e.toMin ?? D); if (to > from) c += (sum(e.items, 'carbsG') * (to - from)) / 60; }
+    }
+    cells.push({ fromMin: a, toMin: b, carbs: Math.round(c), frac: (b - a) / 60 });
+  }
+  return cells;
+}
+
+/** Où poser une nouvelle prise : au milieu du plus grand trou entre deux prises (arrondi à 5 min), à 10 min au moins du début et de la fin. */
+export function suggestSlotMin(taken: number[], from: number, to: number): number {
+  const pts = [from, ...taken.filter((t) => t > from && t < to), to].sort((x, y) => x - y);
+  let best = { gap: -1, mid: from + 20 };
+  for (let k = 1; k < pts.length; k++) { const gap = pts[k] - pts[k - 1]; if (gap > best.gap) best = { gap, mid: (pts[k] + pts[k - 1]) / 2 }; }
+  const lo = from + 10, hi = Math.max(lo, to - 10);
+  const r = Math.round(best.mid / 5) * 5;
+  return Math.min(hi, Math.max(lo, r));
 }

@@ -1,4 +1,4 @@
-// Reprise des graphes Garmin Connect (pas, étages, calories, prédictions de course) mesurés à partir de captures d'écran.
+// Reprise des graphes Garmin Connect (pas, calories, prédictions de course) mesurés à partir de captures d'écran.
 // Fusion « sans rien écraser » : un jour déjà lu dans Health Connect garde ses valeurs, on ne comble que ce qui manque.
 import { mondayOf, today } from './dates';
 import { nowIso } from './ids';
@@ -99,7 +99,7 @@ export function mergeGarminGraph(data: AppData, file: GarminGraphFile): { energy
     };
     // les calories vont ensemble : on ne mélange pas un total lu et un repos importé
     if (cur.totalKcal === null || cur.totalKcal === undefined) { fill('totalKcal', total); fill('activeKcal', active); fill('basalKcal', rest); }
-    fill('steps', steps); fill('floors', floors);
+    fill('steps', steps);
     if (filled) { energy.push(next); report.energyFilled++; } else report.energyKept++;
   }
   const { checkins, added, filled, kept } = mergeReadings(data, file.predictions, 'fill');
@@ -109,7 +109,7 @@ export function mergeGarminGraph(data: AppData, file: GarminGraphFile): { energy
 
 export function graphMessage(r: GraphReport): string {
   const parts: string[] = [];
-  if (r.energyAdded) parts.push(`${r.energyAdded} jour(s) de pas, étages et calories ajouté(s)`);
+  if (r.energyAdded) parts.push(`${r.energyAdded} jour(s) de pas et calories ajouté(s)`);
   if (r.energyFilled) parts.push(`${r.energyFilled} complété(s)`);
   if (r.energyKept) parts.push(`${r.energyKept} déjà lu(s) sur la montre, laissé(s) tel(s) quel(s)`);
   if (r.checkinsAdded) parts.push(`${r.checkinsAdded} point(s) de la semaine (seuil, prédictions) ajouté(s)`);
@@ -153,10 +153,7 @@ export function correctFromGarmin(data: AppData, file: GarminGraphFile, offsetMi
       if (edited.has('steps')) hand = true;
       else if (!live?.steps || Math.abs(live.steps - steps) > Math.max(FIX_STEPS_MIN, FIX_STEPS_RATIO * steps)) { next.steps = steps; edited.add('steps'); report.stepsFixed++; changed = true; }
     }
-    if (floors !== null && floors > 0) {
-      if (edited.has('floors')) hand = true;
-      else if (!live?.floors || Math.abs(live.floors - floors) >= FIX_FLOORS) { next.floors = floors; edited.add('floors'); report.floorsFixed++; changed = true; }
-    }
+    // les étages ne sont plus repris : Health Connect en perd chaque jour et l'application ne les affiche plus
     if (changed) { next.edited = [...edited]; energy.push(next); if (!live) report.daysAdded++; }
     else if (hand) report.handKept++;
     else report.kept++;

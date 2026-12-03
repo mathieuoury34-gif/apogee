@@ -373,3 +373,10 @@ Demande de Mathieu (dans le prolongement de l'alimentation, hors MVP d'origine, 
 
 ## Addendum 15/11/2026 — exports et imports à jour (demande de Mathieu avant d'échanger avec le coach)
 Mathieu demande que tous les fichiers d'échange (sauvegarde JSON, Excel, dossier coach, imports) reflètent l'application entière : courbes, alimentation, plan de course, brick. Fait : dossier coach enrichi (objectifs de course par discipline, forme du jour, réglages et règles d'alimentation, durée estimée, jambes et alimentation de chaque séance à venir, consignes BRICK), Excel à 11 onglets, document de contexte du coach réécrit. Hors périmètre signalé : le coach ne peut toujours pas écrire l'alimentation ni les choix d'aliments par import (lecture seule).
+
+## Addendum 03/12/2026
+- Les étages sont retirés du produit (données Health Connect trop imprécises) ; pas et calories actives restent.
+- Les saisies de distance se font en deux roulettes (ex. 125 m = 1 | 25).
+- Alimentation : alternance barres/gels sur les sorties longues (≥ 1 h 30) ; éditeur visuel (jauges, frise, heures modifiables, ajout d'une prise). Dans le périmètre MVP (amélioration de la carte Alimentation existante).
+- Plan de séance : un second appui sur le bloc le désélectionne.
+- Limite connue : D+ / D− issus de Health Connect (pas de D−) ; correction manuelle ou import Garmin.

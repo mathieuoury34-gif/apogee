@@ -23,12 +23,12 @@ import { dateFr, dayMonth, dayTitle, NBSP, num, signed, weekdayShort } from '../
 const KCAL = (v: number | null) => (v === null ? '—' : num(v, 0) + NBSP + 'kcal');
 
 
-// ------------------------------------------------------------------ correction d'un jour : pas, étages, calories
-/** Feuille « Saisir / Modifier » d'une carte (calories ; ou pas et étages) : recopie d'un jour d'après Garmin Connect. */
+// ------------------------------------------------------------------ correction d'un jour : pas, calories
+/** Feuille « Saisir / Modifier » d'une carte (calories ; ou pas) : recopie d'un jour d'après Garmin Connect. */
 export function EnergyEditSheet({ day: day0, parts, onClose }: { day: string; parts: EnergyPart[]; onClose: () => void }) {
   const fix = useDayFix(day0, parts, true);
   const done = (msg: string, snaps: Snapshot[]) => { onClose(); showToast(msg, { undo: () => snaps.slice().reverse().forEach((x) => restore(x)) }); };
-  const title = parts.includes('kcal') ? $t("Calories") : $t("Pas et étages");
+  const title = parts.includes('kcal') ? $t("Calories") : $t("Pas");
   return (
     <Sheet title={title} onClose={onClose} footer={<button type="button" className="btn btn-primary block" disabled={fix.bad || !fix.changed} onClick={() => { if (fix.bad || !fix.changed) return; done($t("Jour corrigé"), fix.save()); }}>{$t("Enregistrer")}</button>}>
       <div className="stack" style={{ gap: 'var(--space-16)', paddingBottom: 'var(--space-16)' }}>
@@ -128,13 +128,10 @@ export function CaloriesCard() {
   );
 }
 
-// ------------------------------------------------------------------ pas et étages
+// ------------------------------------------------------------------ pas
 export function ActivityCard() {
   const { data, d } = useCalc();
-  const route = useRoute();
-  const wanted = route.query.get('mesure') === 'floors' ? 'floors' : 'steps';
-  const [what, setWhat] = useState<'steps' | 'floors'>(wanted);
-  useEffect(() => { setWhat(wanted); }, [route.key, wanted]);
+  const what = 'steps' as const;
   const all = useMemo(() => dayRange(addDays(d.today, -364), d.today), [d.today]);
   const pw = usePeriod();
   const days = pw.slice(all);
@@ -142,24 +139,23 @@ export function ActivityCard() {
   const fix = useLocalSheet();
   const val = (x: string) => { const e = data.energy[x]; return e && !e.deleted ? e[what] ?? null : null; };
   const known = days.map(val).filter((x): x is number => !!x);
-  if (!Object.values(data.energy).some((e) => !e.deleted && (e.steps || e.floors))) return null;
+  if (!Object.values(data.energy).some((e) => !e.deleted && e.steps)) return null;
   const day = days[si] ?? d.today;
   const avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
   return (
-    <InfoCard className="card g12" aria-label={$t("Pas et étages")} data-anchor="pas-etages">
+    <InfoCard className="card g12" aria-label={$t("Pas")} data-anchor="pas-etages">
       <div className="between">
-        <h2>{$t("Pas et étages")}<InfoToggle /></h2>
+        <h2>{$t("Pas")}<InfoToggle /></h2>
         <button type="button" className="btn btn-secondary" style={{ height: 36 }} onClick={() => fix.show()}>{val(day) === null ? $t("Saisir") : $t("Modifier")}</button>
       </div>
-      <Segmented label={$t("Mesure")} value={what} onChange={setWhat} options={[['steps', $t("Pas")], ['floors', $t("Étages")]]} />
       <PeriodBar p={pw} total={all.length} from={days[0]} to={days[days.length - 1]} />
       <Readout when={<>{day === d.today ? $t("Aujourd’hui") : dayTitle(day)}{data.energy[day]?.edited?.includes(what) ? <span className="var-chip flat" style={{ marginLeft: 'var(--space-8)' }}>{$t("saisi")}</span> : null}</>} cells={[
-        { label: what === 'steps' ? $t("Pas") : $t("Étages"), value: val(day) === null ? '—' : num(val(day)!, 0), color: what === 'steps' ? 'var(--chart-7)' : 'var(--chart-4)', key: true },
+        { label: $t("Pas"), value: val(day) === null ? '—' : num(val(day)!, 0), color: 'var(--chart-7)', key: true },
         { label: $t("Moyenne de la période"), value: avg === null ? '—' : num(avg, 0) },
       ]} />
-      <DayChart points={days.map((x) => ({ day: x, v: val(x) }))} kind="bars" sel={si} onSel={setSi} onRelease={relSel} height={110} color={what === 'steps' ? 'var(--chart-7)' : 'var(--chart-4)'} fmtTick={(v) => num(v, 0)} label={what === 'steps' ? $t("Pas par jour") : $t("Étages par jour")} />
-      <Info>{$t("Lus dans Health Connect (rien n’est recalculé) : Garmin Connect y dépose le total du jour. Les étages ne sont affichés que si la montre les transmet. « Saisir » / « Modifier » corrige le jour affiché d’après Garmin Connect en cas d’écart net : la valeur saisie n’est plus écrasée par la montre.")}</Info>
-      {fix.open && <EnergyEditSheet day={day} parts={['steps', 'floors']} onClose={fix.hide} />}
+      <DayChart points={days.map((x) => ({ day: x, v: val(x) }))} kind="bars" sel={si} onSel={setSi} onRelease={relSel} height={110} color="var(--chart-7)" fmtTick={(v) => num(v, 0)} label={$t("Pas par jour")} />
+      <Info>{$t("Lus dans Health Connect (rien n’est recalculé) : Garmin Connect y dépose le total du jour. « Saisir » / « Modifier » corrige le jour affiché d’après Garmin Connect en cas d’écart net : la valeur saisie n’est plus écrasée par la montre.")}</Info>
+      {fix.open && <EnergyEditSheet day={day} parts={['steps']} onClose={fix.hide} />}
     </InfoCard>
   );
 }
@@ -180,7 +176,7 @@ export function parseClock(t: string): number | null {
 }
 const numOrNull = (t: string): number | null => { const s = t.trim(); if (!s) return null; const v = Number(s.replace(',', '.')); return Number.isFinite(v) ? v : NaN; };
 
-/** Formulaire du point de la semaine : relevé daté de la montre (VO₂max, seuil, ressenti, prédictions) et correction d'un jour (pas, étages, calories, sommeil). */
+/** Formulaire du point de la semaine : relevé daté de la montre (VO₂max, seuil, ressenti, prédictions) et correction d'un jour (pas, calories, sommeil). */
 /** `only` : fenêtre « Courbes de capacité » (VO₂max, seuil de lactate, prédictions) sans le ressenti ni la correction de jour ; sans `only`, c’est le point de la semaine complet. */
 export function CheckinSheet({ onClose, only }: { onClose: () => void; only?: 'curves' }) {
   const { data, d } = useCalc();
@@ -208,7 +204,7 @@ export function CheckinSheet({ onClose, only }: { onClose: () => void; only?: 'c
     id: cur.week, week: cur.week, day: dateF, vo2max: vo2, lthrBpm: lthr, lthPaceSecKm: lthp, hrvMs: cur.saved?.hrvMs ?? null, hrvStatus: cur.saved?.hrvStatus ?? null, sleepFelt: sleepF, recoveryFelt: recF,
     pred5kSec: p5, pred10kSec: p10, predHalfSec: ph, predMarathonSec: pm, note: (f.note ?? '').trim() || null,
   };
-  const fix = useDayFix(d.today, only ? [] : ['steps', 'floors', 'kcal', 'sleep'], true);
+  const fix = useDayFix(d.today, only ? [] : ['steps', 'kcal', 'sleep'], true);
   const { id: _i, week: _w, day: _d, ...content } = next;
   const withCheckin = hasContent(content);
   const canSave = !bad && !fix.bad && (withCheckin || fix.changed);
@@ -292,7 +288,7 @@ export function CheckinCard() {
           : <span className="t-caption-strong c-moderate">{$t("Pas encore fait")}</span>}
         <span className="t-caption c-moderate">{st.done ? $t("Prochain point : dimanche {0}", { 0: dayMonth(st.next) }) : $t("Relevé du dimanche {0} à faire · prochain : dimanche {1}", { 0: dayMonth(st.due), 1: dayMonth(st.next) })}</span>
       </div>
-      <Info>{$t("Une fois par semaine, recopie ce que ta montre affiche : VO₂max, seuil de lactate, prédictions de course, et ton ressenti. Apogée en trace les courbes. Tu peux aussi y corriger un jour de pas, d’étages, de calories ou de sommeil d’après Garmin Connect. Un rappel te le propose le dimanche.")}</Info>
+      <Info>{$t("Une fois par semaine, recopie ce que ta montre affiche : VO₂max, seuil de lactate, prédictions de course, et ton ressenti. Apogée en trace les courbes. Tu peux aussi y corriger un jour de pas, de calories ou de sommeil d’après Garmin Connect. Un rappel te le propose le dimanche.")}</Info>
       {s ? (
         <Disclosure title={$t("Détail du dernier point ({0})", { 0: dateFr(s.day || s.week) })}>
         <dl className="kv">

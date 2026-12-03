@@ -496,14 +496,31 @@ export function SplitWheel({ value, onChange, label, base, hiMax, hiUnit = '', l
   );
 }
 
-/** Mètres au mètre près (dénivelé) : colonne des centaines (0, 100, 200…) + colonne 0–99, pour ne pas avoir 9 000 lignes à faire défiler. */
-export function MeterWheel({ value, onChange, label, max = 9000 }: { value: number; onChange: (v: number) => void; label: string; max?: number }) {
+/** Mètres au mètre près (dénivelé) : « 1 | 25 » pour 125 m (centaines, puis 00–99), pour ne pas avoir 9 000 lignes à faire défiler. */
+export function MeterWheel({ value, onChange, label, max = 9000, unit = 'm' }: { value: number; onChange: (v: number) => void; label: string; max?: number; unit?: string }) {
   const v = Math.min(max, Math.max(0, Math.round(value)));
-  const hi = Math.floor(v / 100) * 100, lo = v % 100;
+  const hi = Math.floor(v / 100), lo = v % 100;
   return (
     <div className="wheel" role="group" aria-label={label}>
-      <WheelColumn items={wheelRange(0, Math.floor(max / 100) * 100, 100)} value={hi} unit="" label={label + ' · 100'} fmt={(x) => String(x)} onChange={(x) => onChange(Math.min(max, x + lo))} />
-      <WheelColumn items={wheelRange(0, 99)} value={lo} unit="m" label={label + ' · 1'} fmt={(x) => String(x).padStart(2, '0')} onChange={(x) => onChange(Math.min(max, hi + x))} />
+      <WheelColumn items={wheelRange(0, Math.floor(max / 100))} value={hi} unit="" label={label + ' · 100'} fmt={(x) => String(x)} onChange={(x) => onChange(Math.min(max, x * 100 + lo))} />
+      <WheelColumn items={wheelRange(0, 99)} value={lo} unit={unit} label={label + ' · 1'} fmt={(x) => String(x).padStart(2, '0')} onChange={(x) => onChange(Math.min(max, hi * 100 + x))} />
+    </div>
+  );
+}
+
+/**
+ * Distance en mètres : km | centaines | 00–99 (« 0 km · 1 · 25 m » pour 125 m). `loStep` : pas des deux derniers chiffres
+ * (5 en course et vélo, 25 en natation) ; à 100 ou plus, une seule colonne de centaines de mètres.
+ */
+export function DistWheel({ value, onChange, label, hiMax = 99, loStep = 5 }: { value: number; onChange: (v: number) => void; label: string; hiMax?: number; loStep?: number }) {
+  const v = Math.max(0, Math.round(value));
+  if (loStep >= 100) return <SplitWheel value={v} onChange={onChange} label={label} base={1000} hiMax={hiMax} hiUnit="km" loUnit="m" loStep={loStep} loPad={1} />;
+  const km = Math.floor(v / 1000), c = Math.floor((v % 1000) / 100), lo = v % 100;
+  return (
+    <div className="wheel" role="group" aria-label={label}>
+      <WheelColumn items={wheelRange(0, hiMax)} value={km} unit="km" label={label + ' · km'} fmt={(x) => String(x)} onChange={(x) => onChange(x * 1000 + c * 100 + lo)} />
+      <WheelColumn items={wheelRange(0, 9)} value={c} unit="" label={label + ' · 100'} fmt={(x) => String(x)} onChange={(x) => onChange(km * 1000 + x * 100 + lo)} />
+      <WheelColumn items={wheelRange(0, 99, loStep)} value={lo} unit="m" label={label + ' · 1'} fmt={(x) => String(x).padStart(2, '0')} onChange={(x) => onChange(km * 1000 + c * 100 + x)} />
     </div>
   );
 }

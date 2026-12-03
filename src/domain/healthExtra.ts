@@ -12,7 +12,7 @@ const r1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ?
 
 export interface NativeActivityDay { day: string; steps?: number | null; floors?: number | null }
 
-/** Jours à écrire : calories (actives, totales) puis pas et étages, fusionnés par jour ; un jour n'est réécrit que si une valeur a changé. */
+/** Jours à écrire : calories (actives, totales) puis pas, fusionnés par jour ; un jour n'est réécrit que si une valeur a changé. */
 export function ingestEnergy(data: AppData, rows: NativeEnergyDay[], activity: NativeActivityDay[] = []): EnergyDay[] {
   const out: EnergyDay[] = [];
   const now = nowIso();
@@ -27,7 +27,7 @@ export function ingestEnergy(data: AppData, rows: NativeEnergyDay[], activity: N
     const hand = (part: EnergyPart) => ed.includes(part);
     const active = e && !hand('kcal') ? r1(e.activeKcal) : cur?.activeKcal ?? null, total = e && !hand('kcal') ? r1(e.totalKcal) : cur?.totalKcal ?? null;
     const basal = e && e.basalKcal !== undefined && !hand('kcal') ? r1(e.basalKcal) : cur?.basalKcal ?? null;
-    const steps = a && a.steps !== undefined && !hand('steps') ? r1(a.steps) : cur?.steps ?? null, floors = a && a.floors !== undefined && !hand('floors') ? r1(a.floors) : cur?.floors ?? null;
+    const steps = a && a.steps !== undefined && !hand('steps') ? r1(a.steps) : cur?.steps ?? null, floors = cur?.floors ?? null; // étages : plus lus (Health Connect en perd chaque jour)
     if (!active && !total && !steps && !floors) continue;
     if (cur && cur.activeKcal === active && cur.totalKcal === total && (cur.basalKcal ?? null) === basal && (cur.steps ?? null) === steps && (cur.floors ?? null) === floors) continue;
     out.push({ id: day, updatedAt: now, day, activeKcal: active, totalKcal: total, basalKcal: basal, steps, floors, ...(ed.length ? { edited: ed } : {}), source: 'health' });

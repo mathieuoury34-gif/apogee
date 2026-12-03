@@ -274,17 +274,17 @@ export interface SessionTemplate extends Rec {
 
 export type EnergyPart = 'steps' | 'floors' | 'kcal';
 
-/** Activité du jour (id = day), lue dans Health Connect : calories actives et totales (repos compris), pas et étages. */
+/** Activité du jour (id = day), lue dans Health Connect : calories actives et totales (repos compris), pas. */
 export interface EnergyDay extends Rec {
   day: string;
   activeKcal: number | null;
   totalKcal: number | null;
   /** Dépense de base du jour (calories de repos) déposée par la montre, si elle la dépose. */
   basalKcal?: number | null;
-  /** Pas et étages montés du jour (Health Connect), si la montre les dépose. */
+  /** Pas montés du jour (Health Connect), si la montre les dépose. */
   steps?: number | null;
   floors?: number | null;
-  /** Parties du jour corrigées à la main d'après Garmin Connect (pas, étages, calories) : la synchronisation Health Connect ne les écrase plus. */
+  /** Parties du jour corrigées à la main d'après Garmin Connect (pas, calories) : la synchronisation Health Connect ne les écrase plus. */
   edited?: EnergyPart[];
   source: 'health';
 }
@@ -367,6 +367,8 @@ export interface Nutri extends Rec {
   bells?: Record<string, { startMin: number | null }>;
   /** Séance prévue : aliments choisis par l'athlète à la place du calcul, par moment du plan (identifiant du moment → liste ; absent = calcul). */
   edits?: Record<string, { foodId: string; qty: number }[]>;
+  /** Séance prévue : heure choisie par l'athlète pour le repas d'avant ou d'après (identifiant du moment → minutes depuis le début de la séance ; négatif avant). */
+  times?: Record<string, number>;
   /** Réglages (id « main ») : aliments à exclure (lactose, gluten, viande, oeuf). */
   diet?: string[];
   /** Réglages (id « main ») : produits favoris, choisis en premier dans leur catégorie. */

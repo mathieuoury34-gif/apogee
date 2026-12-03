@@ -74,7 +74,7 @@ export function importDossier(dossier: Dossier): DossierReport {
   return report;
 }
 
-/** Reprend des relevés Garmin mesurés sur des captures ou exportés (pas, étages, calories, sommeil, VO₂max, seuil, prédictions) : version 1 = ne comble que ce qui manque ; version 2 = la montre fait foi, ses valeurs remplacent celles de l'appli ; version 3 = comme la 2, plus le dénivelé et la charge de chaque séance (FC moyenne estimée pour une activité sans capteur). */
+/** Reprend des relevés Garmin mesurés sur des captures ou exportés (pas, calories, sommeil, VO₂max, seuil, prédictions) : version 1 = ne comble que ce qui manque ; version 2 = la montre fait foi, ses valeurs remplacent celles de l'appli ; version 3 = comme la 2, plus le dénivelé et la charge de chaque séance (FC moyenne estimée pour une activité sans capteur). */
 export function importGarminGraph(file: GarminGraphFile): string {
   if (file.format === GRAPH_FORMAT_V2 || file.format === GRAPH_FORMAT_V3) {
     const data = getData();

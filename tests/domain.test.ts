@@ -12,7 +12,7 @@ import { polarSplit, zoneIndex, zoneRanges, zoneTimes } from '../src/domain/zone
 import { speedFromDistances } from '../src/domain/health';
 import { overlaySteps, timedSteps } from '../src/domain/plannedSteps';
 import { newBlock } from '../src/domain/blocks';
-import { distanceAt, distanceCurve, intensityMinutes, primaryBenefit, rangeStats, speedStats } from '../src/domain/sessionStats';
+import { distanceAt, distanceCurve, intensityMinutes, primaryBenefit, rangeStats, speedScale, speedStats } from '../src/domain/sessionStats';
 import { trainingAlerts } from '../src/domain/review';
 import { planCompliance } from '../src/domain/compliance';
 import { computeDailyForm } from '../src/domain/form';
@@ -976,12 +976,12 @@ test('pas et étages : fusionnés par jour avec la dépense, et réécrits seule
   const day = '2026-10-20';
   let rows = ingestEnergy(d, [{ day, activeKcal: 900, totalKcal: 3000 }], [{ day, steps: 12345, floors: 17 }]);
   assert.equal(rows.length, 1);
-  assert.deepEqual([rows[0].activeKcal, rows[0].totalKcal, rows[0].steps, rows[0].floors], [900, 3000, 12345, 17]);
+  assert.deepEqual([rows[0].activeKcal, rows[0].totalKcal, rows[0].steps, rows[0].floors], [900, 3000, 12345, null]); // les étages ne sont plus lus
   d.energy[day] = rows[0];
   assert.equal(ingestEnergy(d, [{ day, activeKcal: 900, totalKcal: 3000 }], [{ day, steps: 12345, floors: 17 }]).length, 0);
   // seuls les pas arrivent (étages non transmis) : les calories déjà connues sont conservées
   rows = ingestEnergy(d, [], [{ day, steps: 13000 }]);
-  assert.equal(rows[0].steps, 13000); assert.equal(rows[0].totalKcal, 3000); assert.equal(rows[0].floors, 17);
+  assert.equal(rows[0].steps, 13000); assert.equal(rows[0].totalKcal, 3000);
 });
 
 test('calories : la dépense de base de la montre donne le repos ; le réglage du profil reste prioritaire', () => {
@@ -1089,11 +1089,9 @@ test('effacer l’historique avant une date : seulement les données datées, s�
 test('pas, étages, calories : une valeur saisie à la main n\'est jamais écrasée par la montre', () => {
   const d = emptyData();
   d.energy['2026-10-26'] = { id: '2026-10-26', updatedAt: 'x', day: '2026-10-26', activeKcal: 1000, totalKcal: 3100, basalKcal: 2100, steps: 20000, floors: 30, edited: ['kcal', 'steps'], source: 'health' };
-  // la montre lit d'autres valeurs : calories et pas corrigés restent, les étages (non corrigés) suivent la montre
+  // la montre lit d'autres valeurs : calories et pas corrigés restent
   const out = ingestEnergy(d, [{ day: '2026-10-26', activeKcal: 700, totalKcal: 2800, basalKcal: 2100 }], [{ day: '2026-10-26', steps: 18000, floors: 28 }]);
-  assert.equal(out.length, 1);
-  assert.equal(out[0].activeKcal, 1000); assert.equal(out[0].totalKcal, 3100); assert.equal(out[0].steps, 20000); assert.equal(out[0].floors, 28);
-  assert.deepEqual(out[0].edited, ['kcal', 'steps']);
+  assert.equal(out.length, 0, 'calories et pas saisis à la main : rien n’est réécrit, les étages ne sont plus lus');
   // rien ne change côté montre : rien à réécrire
   assert.equal(ingestEnergy(d, [{ day: '2026-10-26', activeKcal: 700, totalKcal: 2800 }], [{ day: '2026-10-26', steps: 18000, floors: 30 }]).length, 0);
   // calories saisies : repos = total − actives, sans le calage du profil
@@ -1111,13 +1109,13 @@ test('corrections Garmin (apogee-garmin/2) : seulement les écarts nets, saisies
   const r = correctFromGarmin(d, {
     format: 'apogee-garmin/2',
     energy: [
-      { day: '2026-10-20', totalKcal: 3060, restKcal: 2150, steps: 10100, floors: 14 },   // calories et pas conformes ; étages +4 : corrigés
+      { day: '2026-10-20', totalKcal: 3060, restKcal: 2150, steps: 10100, floors: 14 },   // calories et pas conformes ; les étages ne sont plus repris
       { day: '2026-10-21', totalKcal: 3400, restKcal: 2150, steps: 12000, floors: 5 },   // calories : écart net ; pas saisis à la main : gardés
     ],
     sleep: [{ night: '2026-10-20', durationMin: 330 }, { night: '2026-10-21', durationMin: 300 }, { night: '2026-10-22', durationMin: 400 }],
   }, 120);
-  const a = r.energy.find((x) => x.day === '2026-10-20')!;
-  assert.equal(a.floors, 14); assert.equal(a.totalKcal, 3050); assert.deepEqual(a.edited, ['floors']);
+  const a = r.energy.find((x) => x.day === '2026-10-20');
+  assert.equal(a, undefined, 'calories et pas conformes, étages ignorés : rien à corriger');
   const b = r.energy.find((x) => x.day === '2026-10-21')!;
   assert.equal(b.totalKcal, 3400); assert.equal(b.activeKcal, 1250); assert.equal(b.steps, 8000); assert.deepEqual(b.edited?.sort(), ['kcal', 'steps']);
   // sommeil : même lever que la montre, coucher déduit de la durée ; nuit validée à la main conservée ; nuit absente ajoutée
@@ -1751,4 +1749,63 @@ test('sauvegarde : la banque d’aliments, les choix par séance et la plus peti
   const back = parseBackup(await backupBlob(data).text());
   assert.deepEqual(back.foods, data.foods);
   assert.deepEqual(back.nutri, data.nutri);
+});
+
+test('bilan de séance : une plage compte la mesure qui la précède, et la vitesse est recalée sur la distance officielle', () => {
+  // mesure toutes les 10 s ; plage 15–25 s : 5 s de la mesure à 100 (instant 10) puis 5 s de celle à 140 (instant 20)
+  const pts = [{ t: 0, v: 90 }, { t: 10, v: 100 }, { t: 20, v: 140 }, { t: 30, v: 150 }];
+  const r = rangeStats(pts, 15, 25, 60)!;
+  assert.ok(Math.abs(r.avg - 120) < 1e-9 && r.seconds === 10);
+  // 4 m/s pendant 600 s = 2 400 m mesurés ; la montre dit 2 460 m : tout est recalé (+2,5 %)
+  const sp: [number, number][] = Array.from({ length: 61 }, (_, i) => [i * 10, 4]);
+  const k = speedScale(sp, 2460);
+  assert.ok(Math.abs(k - 2460 / (4 * 600)) < 1e-9);
+  assert.equal(speedScale(sp, null), 1);
+});
+
+// ------------------------------------------------------------------ 3/12 : alternance barres et gels, éditeur d'alimentation
+import { hourlyCarbs, slotId, slotLeg, slotMinute, suggestSlotMin } from '../src/domain/nutrition';
+
+test('alimentation : sortie longue = barres et gels en alternance, sortie plus courte = barres d’abord', () => {
+  const long = buildNutrition({ ...NB, discipline: 'BIKE', minutes: 240, level: 'moderate' }, DEFAULT_FOODS);
+  const slots = long.events.filter(isSlotEv);
+  const kinds = slots.map((e) => (e.items.length === 1 ? e.items[0].foodId : 'mixte'));
+  assert.ok(kinds.includes('d:bar') && kinds.includes('d:gel'), 'barres et gels');
+  for (let k = 1; k < kinds.length; k++) assert.notEqual(kinds[k], kinds[k - 1], 'jamais deux prises identiques de suite');
+  // 2 h : le reste à combler est petit, on ne propose pas de gel
+  const mid = buildNutrition({ ...NB, discipline: 'BIKE', minutes: 120, level: 'moderate' }, DEFAULT_FOODS);
+  assert.ok(!mid.events.filter(isSlotEv).some((e) => e.items.some((x) => x.foodId === 'd:gel')));
+});
+
+test('alimentation : une prise ajoutée ou déplacée par l’athlète, glucides heure par heure', () => {
+  const base = buildNutrition({ ...NB, discipline: 'BIKE', minutes: 240, level: 'moderate' }, DEFAULT_FOODS);
+  const gelId = 'd:gel';
+  const edits = { 'd-35': [{ foodId: gelId, qty: 1 }], 'd-20': [] as { foodId: string; qty: number }[] };
+  const p = buildNutrition({ ...NB, discipline: 'BIKE', minutes: 240, level: 'moderate', edits }, DEFAULT_FOODS);
+  const e35 = p.events.find((e) => e.id === 'd-35')!;
+  assert.equal(e35.atMin, 35); assert.equal(e35.items[0].foodId, gelId); assert.ok(e35.edited && e35.carbsG > 20);
+  assert.equal(p.events.find((e) => e.id === 'd-20')!.items.length, 0, 'la prise vidée disparaît');
+  assert.ok(p.during.carbsPerHActual > 0 && p.during.totalCarbs > 0 && p.during.shopping.some((x) => x.foodId === gelId));
+  // total d’une heure = prises de l’heure + boisson
+  const cells = hourlyCarbs(p);
+  assert.equal(cells.length, 4); assert.equal(hourlyCarbs(buildNutrition({ ...NB, discipline: 'BIKE', minutes: 150, level: 'moderate' }, DEFAULT_FOODS)).at(-1)!.frac, 0.5);
+  const h0 = p.events.filter((e) => isSlotEv(e) && e.atMin < 60).reduce((a, e) => a + e.carbsG, 0) + p.events.filter(isDrinkEv).reduce((a, e) => a + e.items.reduce((s, x) => s + x.carbsG, 0), 0);
+  assert.ok(Math.abs(cells[0].carbs - Math.round(h0)) <= 1);
+  // une prise hors séance est ignorée
+  assert.ok(!buildNutrition({ ...NB, discipline: 'BIKE', minutes: 240, level: 'moderate', edits: { 'd-900': [{ foodId: gelId, qty: 1 }] } }, DEFAULT_FOODS).events.some((e) => e.id === 'd-900'));
+  assert.ok(base.events.length > 0);
+  // heure du repas d’avant choisie
+  const t = buildNutrition({ ...NB, discipline: 'BIKE', minutes: 240, level: 'moderate', times: { 'b-meal': -150 } }, DEFAULT_FOODS).events.find((e) => e.id === 'b-meal')!;
+  assert.equal(t.atMin, -150); assert.equal(t.toMin, -150 + ((base.events.find((e) => e.id === 'b-meal')!.toMin ?? 0) - base.events.find((e) => e.id === 'b-meal')!.atMin));
+});
+
+test('alimentation : identifiants de prise et place libre pour une nouvelle prise', () => {
+  assert.equal(slotId(45), 'd-45'); assert.equal(slotId(45, 2), 'L2-d-45'); assert.equal(slotMinute('L2-d-45'), 45); assert.equal(slotLeg('L2-d-45'), 2); assert.equal(slotLeg('d-45'), null);
+  assert.equal(suggestSlotMin([20, 50, 80], 0, 120), 100, 'le plus grand trou : entre 80 min et la fin');
+  assert.equal(suggestSlotMin([], 0, 90), 45);
+  assert.ok(suggestSlotMin([20, 50], 0, 60) >= 10 && suggestSlotMin([20, 50], 0, 60) <= 50);
+  // enchaînement : une prise ajoutée dans la 2e jambe reçoit le décalage de la jambe
+  const brick = buildNutrition({ ...NB, discipline: 'BRICK', minutes: 150, level: 'moderate', legs: [{ disc: 'BIKE', startMin: 0, minutes: 90 }, { disc: 'RUN', startMin: 100, minutes: 50 }], edits: { 'L2-d-30': [{ foodId: 'd:gel', qty: 1 }] } }, DEFAULT_FOODS);
+  const e = brick.events.find((x) => x.id === 'L2-d-30')!;
+  assert.equal(e.atMin, 130); assert.equal(e.leg, 'RUN');
 });

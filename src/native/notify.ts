@@ -64,14 +64,14 @@ export async function scheduleReminders(data: AppData, d: Derived): Promise<void
   }
   }
   // point de la semaine : chaque dimanche, à l'heure choisie (18 h par défaut). Il ouvre directement le formulaire (relevé de la montre
-  // et corrections de pas, étages, calories, sommeil), rempli ou non pour la semaine.
+  // et corrections de pas, calories, sommeil), rempli ou non pour la semaine.
   const prefs = getPrefs();
   if (prefs.weeklyReminder !== false) {
     for (let k = 0; k < 3; k++) {
       const sunday = addDays(mondayOf(addDays(t, 7 * k)), 6);
       const when = weeklySlot(sunday, prefs.weeklyReminderHour);
       if (when <= now || suspended(data, sunday)) continue;
-      list.push({ id: id++, title: $t("Point de la semaine"), body: $t("Deux minutes pour recopier ta montre (VO₂max, ressenti, prédictions) et corriger pas, étages, calories et sommeil d’après Garmin Connect."), schedule: { at: when, allowWhileIdle: true }, extra: { route: '/accueil?point=1' } });
+      list.push({ id: id++, title: $t("Point de la semaine"), body: $t("Deux minutes pour recopier ta montre (VO₂max, ressenti, prédictions) et corriger pas, calories et sommeil d’après Garmin Connect."), schedule: { at: when, allowWhileIdle: true }, extra: { route: '/accueil?point=1' } });
     }
   }
   // sommeil : chaque matin, une invitation à valider (ou corriger) les heures de coucher et de lever

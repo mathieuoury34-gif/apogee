@@ -4,7 +4,7 @@ import { $t, lang, setLang } from '../i18n';
 import { useRef, useState } from 'react';
 import { DatePicker, Empty, Segmented, Sheet, SubHeader, Switch, showToast } from '../ui/kit';
 import { Icon, Logo } from '../ui/icons';
-import { IntField, numOf } from '../ui/wheels';
+import { IntField, MeterField, numOf } from '../ui/wheels';
 import { navigate, useRoute } from '../ui/router';
 import { getData, getPrefs, setPrefs, useCalc, usePrefs } from '../data/store';
 import { deleteCloud, signIn, signOut, syncNow, useSync } from '../data/sync';
@@ -323,7 +323,7 @@ export function ProfileScreen() {
             <div className="seg" role="group" aria-label={$t("Sexe")}><button type="button" aria-pressed={sex === 'M'} onClick={() => setSex('M')}>{$t("Homme")}</button><button type="button" aria-pressed={sex === 'F'} onClick={() => setSex('F')}>{$t("Femme")}</button></div>
           </div>
           <div className="field"><span className="lbl">{$t("Taille (cm)")}</span><IntField label={$t("Taille (cm)")} unit="cm" value={numOf(height)} onChange={(x) => setHeight(x === null ? '' : String(x))} min={120} max={230} clearable initial={175} /></div>
-          <div className="field" data-anchor="repos"><span className="lbl">{$t("Calories de repos de ta montre (par jour)")} <span className="c-moderate" style={{ fontWeight: 400 }}>{$t("(facultatif)")}</span></span><IntField label={$t("Calories de repos de ta montre (par jour)")} unit="kcal" value={numOf(restKcal)} onChange={(x) => setRestKcal(x === null ? '' : String(x))} min={1000} max={4000} step={10} clearable initial={2000} />
+          <div className="field" data-anchor="repos"><span className="lbl">{$t("Calories de repos de ta montre (par jour)")} <span className="c-moderate" style={{ fontWeight: 400 }}>{$t("(facultatif)")}</span></span><MeterField label={$t("Calories de repos de ta montre (par jour)")} unit="kcal" value={numOf(restKcal)} onChange={(x) => setRestKcal(x === null ? '' : String(x))} max={4500} clearable initial={2000} />
             </div>
           <div className="field"><span className="lbl">{$t("Jours disponibles pour s’entraîner")}</span>
             <div className="chips g6" style={{ margin: 0, padding: 0, flexWrap: 'wrap' }}>

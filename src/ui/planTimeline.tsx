@@ -62,7 +62,8 @@ function Timeline(q: TlProps) {
     if (d.moved) q.onPan?.(Math.min(Math.max(0, d.s - dx / pps), total - span));
   };
   const up = () => { lastMoved.current = !!drag.current?.moved; drag.current = null; };
-  const pick = (s: Sel) => { if (lastMoved.current) { lastMoved.current = false; return; } q.setSel(s); };
+  const same = (a: Sel, b: Sel) => !!a && !!b && (a.t === 'seg' ? b.t === 'seg' && a.i === b.i : b.t === 'food' && a.e === b.e);
+  const pick = (s: Sel) => { if (lastMoved.current) { lastMoved.current = false; return; } q.setSel(same(q.sel, s) ? null : s); };
   const selSeg = q.sel?.t === 'seg' ? q.sel.i : -1;
 
   return (
@@ -119,7 +120,7 @@ function Timeline(q: TlProps) {
 // ------------------------------------------------------------------ détail d'une barre ou d'une prise
 function Detail({ p, refs, plan, byId, sel, onClose }: { p: Pick<PlannedSession, 'discipline' | 'blocks'>; refs: RefValues; plan: NutriPlan | null; byId: Map<string, BankFood>; sel: Sel; onClose: () => void; compact?: boolean }) {
   const tl = useMemo(() => planTimeline(p, refs), [p, refs]);
-  if (!sel) return <p className="t-caption c-moderate ptl-hint">{$t("Touche un bloc ou un aliment pour en voir le détail.")}</p>;
+  if (!sel) return null;
   const close = <button type="button" className="icon-btn" aria-label={$t("Fermer")} onClick={onClose} style={{ flex: 'none' }}><Icon name="close" size={18} /></button>;
   if (sel.t === 'food') {
     const e: NutriEvent | undefined = plan?.events.find((x) => x.id === sel.e);
@@ -210,7 +211,6 @@ export function PlanTimelinePanel({ p, refs, plan, byId }: { p: Pick<PlannedSess
   };
   const panBy = (dir: 1 | -1) => { const span = total / zoom; setStart(Math.min(Math.max(0, start + dir * span * 0.5), total - span)); };
   if (!tl.segs.length) return null;
-  const hasFood = !!plan?.events.some((e) => e.phase === 'during' && e.items.length);
   const common = { p, refs, plan, byId, sel, setSel };
   return (
     <div className="stack-8" data-component="PlanTimeline">
@@ -221,7 +221,6 @@ export function PlanTimelinePanel({ p, refs, plan, byId }: { p: Pick<PlannedSess
       <div ref={ref}><Timeline {...common} width={w} barsH={104} zoom={1} start={0} /></div>
       <Legend p={p} refs={refs} />
       <Detail {...common} onClose={() => setSel(null)} />
-      {!hasFood && <span className="t-legal c-moderate">{$t("Les aliments du Pendant apparaissent ici dès que la séance est assez longue pour en prévoir.")}</span>}
       {full && (
         <div className="schart-full" style={portrait ? { width: win.h, height: win.w, left: win.w, top: 0, transform: 'rotate(90deg)', transformOrigin: 'top left' } : { left: 0, top: 0, width: win.w, height: win.h }} role="dialog" aria-label={$t("Plan de séance")}>
           <div className="row between" style={{ padding: '10px 14px 0' }}>
