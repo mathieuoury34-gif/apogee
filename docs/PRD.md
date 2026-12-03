@@ -380,3 +380,7 @@ Mathieu demande que tous les fichiers d'échange (sauvegarde JSON, Excel, dossie
 - Alimentation : alternance barres/gels sur les sorties longues (≥ 1 h 30) ; éditeur visuel (jauges, frise, heures modifiables, ajout d'une prise). Dans le périmètre MVP (amélioration de la carte Alimentation existante).
 - Plan de séance : un second appui sur le bloc le désélectionne.
 - Limite connue : D+ / D− issus de Health Connect (pas de D−) ; correction manuelle ou import Garmin.
+
+## Addendum 03/12/2026 (soir)
+- Accueil : quatre tuiles (pas en violet, calories, sommeil de la nuit précédente en bleu, rapport de charge) ; la tuile Sommeil ouvre la carte Sommeil de Progression › Santé.
+- Alimentation : la carte d'une séance a la même présentation que l'éditeur (onglets Avant / Pendant / Après, jauges avec zone conseillée, frise des prises, aliments et quantités) sans les boutons de réglage. Le réglage « Niveau de détail » disparaît. Dans le périmètre MVP existant (carte Alimentation).

@@ -671,3 +671,7 @@ prévisionnel ; alerte blessure ; estimation de VMA ; poids et sommeil ; ingesti
 - **Nutrition** : `ALTERNATE_MIN=90` ; alternance barre/gel quand durée ≥ 90 min et reste ≥ 25 g (`barGelFirst`). `Nutri.times` = `{[eventId]: minutes}` appliqué avant le tri final ; prises ajoutées par l'athlète = ids `d-<min>` (brique : `L<k>-d-<min>`). `NutriInput.times`. Exports du moteur : `slotId, slotMinute, slotLeg, hourlyCarbs, suggestSlotMin`.
 - **Actions** (`data/actions.ts`) : `setNutriEdits(id, edits)`, `setNutriTime(id, eventId, min)`, `setNutriEdit(id,null,null)` vide edits et times.
 - **UI** : `screens/NutritionEditor.tsx` (feuille d'édition) ; styles `.ned-*` ; `planTimeline.tsx` : `same()` pour désélection.
+
+## Addendum 03/12/2026 (soir)
+- `ActivityTiles` : 4 tuiles (pas `--chart-4`, calories `--chart-1`, sommeil `--info` via `data.sleep[today]`, rapport de charge) ; grille 2 × 2.
+- `NutritionEditor.tsx` : `Panel({p, sh?, ro?, onBell?, bells?})` ; exports `NutritionEditor` (feuille, `ro=false`) et `NutritionView` (corps seul, `ro=true` : pas de −/+/corbeille/ajout/roulettes, liste des prises à la place de la fiche d'édition ; en `ro` les repas affichent aussi les événements texte). `Nutrition.tsx` : la carte rend `<NutritionView>` ; `PhaseBlock`, `Node`, `StateBadge`, `CheckLine` et le CSS `.ntl/.nphase/.nhead/.nname/.nstate/.nlist/.nnode/.ntime` supprimés. `Nutri.detail` n'est plus lu.

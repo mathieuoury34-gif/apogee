@@ -1985,4 +1985,6 @@ export const EN: Record<string, string> = {
   "Ajouter une prise": "Add an intake",
   "Minutes depuis le départ": "Minutes from the start",
   "Rien à prévoir à ce moment.": "Nothing to plan at this time.",
+  "nuit validée": "night confirmed",
+  "pas de nuit reçue": "no night received",
 };

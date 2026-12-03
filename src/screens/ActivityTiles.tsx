@@ -1,5 +1,5 @@
-// Accueil : trois tuiles sous « Forme du jour » — pas, calories du jour et rapport de charge.
-// Pas et calories viennent de Health Connect (rien n'est calculé) ; le rapport de charge est celui de l'onglet Charge.
+// Accueil : quatre tuiles sous « Forme du jour » — pas, calories du jour, nuit précédente et rapport de charge.
+// Pas, calories et sommeil viennent de Health Connect (rien n'est calculé) ; le rapport de charge est celui de l'onglet Charge.
 import { $t } from '../i18n';
 import type { ReactNode } from 'react';
 import { Icon } from '../ui/icons';
@@ -35,12 +35,16 @@ export function ActivityTiles({ className }: { className?: string }) {
   const rLabel = ratio === null ? $t("28 jours d’historique requis") : ratio > RATIO_HIGH ? $t("Très élevé") : ratio > RATIO_OPT_HIGH ? $t("Élevé") : ratio >= RATIO_LOW ? $t("Optimal") : $t("Bas");
   const fmt = (v: number | null | undefined) => (v === null || v === undefined ? '—' : num(v, 0));
   const a7s = avg('steps');
+  const night = data.sleep[today] && !data.sleep[today].deleted ? data.sleep[today] : null;
+  const nightH = night ? Math.floor(night.durationSec / 3600) : 0;
+  const nightM = night ? Math.round((night.durationSec % 3600) / 60) : 0;
   const noneYet = !cur?.steps;
   return (
     <section aria-label={$t("Activité du jour")} className={'act-tiles ' + (className ?? '')} data-component="ActivityTiles">
-      <Tile icon="run" label={$t("Pas")} value={fmt(cur?.steps)} sub={a7s === null ? undefined : $t("moy. 7 j : {0}", { 0: num(a7s, 0) })} color="var(--chart-7)" to="/progression/sante?ancre=pas-etages" />
+      <Tile icon="run" label={$t("Pas")} value={fmt(cur?.steps)} sub={a7s === null ? undefined : $t("moy. 7 j : {0}", { 0: num(a7s, 0) })} color="var(--chart-4)" to="/progression/sante?ancre=pas-etages" />
       <Tile icon="flame" label={$t("Calories")} value={fmt(e.total)} unit="kcal" sub={e.active === null ? undefined : $t("dont {0} actives", { 0: num(e.active, 0) })} color="var(--chart-1)" to="/progression/sante?ancre=calories" />
-      <Tile icon="gauge" label={$t("Rapport de charge")} value={ratio === null ? '—' : num(ratio, 2)} sub={rLabel} color={rColor} to="/progression?ancre=charge-aigue" wide />
+      <Tile icon="moon" label={$t("Sommeil")} value={night ? <>{nightH}{NBSP}h{NBSP}{String(nightM).padStart(2, '0')}</> : '—'} sub={night ? (night.edited ? $t("nuit validée") : undefined) : $t("pas de nuit reçue")} color="var(--info)" to="/progression/sante?ancre=sommeil" />
+      <Tile icon="gauge" label={$t("Rapport de charge")} value={ratio === null ? '—' : num(ratio, 2)} sub={rLabel} color={rColor} to="/progression?ancre=charge-aigue" />
       {noneYet && <p className="t-legal c-moderate act-note">{$t("Les pas arrivent de Health Connect : mets l’APK à jour et accepte la nouvelle autorisation « Pas ».")}</p>}
     </section>
   );

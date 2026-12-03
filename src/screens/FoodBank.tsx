@@ -144,10 +144,6 @@ export function FoodBankScreen() {
                 ))}
               </div>
             </div>
-            <div className="field">
-              <span className="t-strong">{$t("Niveau de détail")}</span>
-              <Segmented<'simple' | 'full'> label={$t("Niveau de détail")} value={main?.detail ?? 'simple'} options={[['simple', $t("Simple")], ['full', $t("Complet")]]} onChange={(v) => setNutriMain({ detail: v })} />
-            </div>
             <div className="between" style={{ gap: 'var(--space-12)' }}>
               <span className="t-strong" id="lbl-caf">{$t("Proposer de la caféine")}</span>
               <Switch checked={caffeine} labelledBy="lbl-caf" onChange={(v) => setNutriMain({ caffeine: v })} />

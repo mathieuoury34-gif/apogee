@@ -11,21 +11,15 @@ import { native } from '../native/bridge';
 import { useLocalSheet } from '../ui/menu';
 import { useCalc, usePrefs } from '../data/store';
 import { setNutriBell, setNutriSession } from '../data/actions';
-import { NutritionEditor } from './NutritionEditor';
+import { NutritionEditor, NutritionView } from './NutritionEditor';
 import { today } from '../domain/dates';
 import { foodIcon, resolveBank, type BankFood } from '../domain/foods';
-import { checkPlan, isDrinkEv, isSlotEv, intakeText, leadText, nutritionForSession, phaseState, qtyText, scaleIntake, type Check, type Intake, type Level, type NutriEvent, type NutriPlan } from '../domain/nutrition';
+import { intakeText, leadText, nutritionForSession, qtyText, type Intake, type Level, type NutriEvent, type NutriPlan } from '../domain/nutrition';
 import { DISCIPLINE_LABEL } from '../ui/format';
 import type { PlannedSession } from '../domain/types';
 
 export const LEVEL_LABEL = (l: Level) => (l === 'easy' ? $t("Facile") : l === 'moderate' ? $t("Modérée") : $t("Intense"));
 const LEVEL_HINT = (l: Level) => (l === 'easy' ? $t("Tu peux parler sans effort (zones 1–2).") : l === 'moderate' ? $t("Allure soutenue, tenable longtemps (zone 3).") : $t("Dur : seuil, intervalles, test, course (zones 4–5)."));
-const PHASE: Record<NutriEvent['phase'], { label: () => string; fg: string; bg: string }> = {
-  before: { label: () => $t("Avant"), fg: 'var(--info)', bg: 'var(--info-bg)' },
-  during: { label: () => $t("Pendant"), fg: 'var(--d-STRENGTH)', bg: 'var(--d-STRENGTH-bg)' },
-  after: { label: () => $t("Après"), fg: 'var(--warning)', bg: 'var(--warning-bg)' },
-};
-
 /** Quand, en mots courts : « 3 h avant », « 15 min », « dès la fin ». */
 export function whenText(e: NutriEvent, D: number): string {
   if (e.phase === 'before') return e.toMin !== undefined && e.toMin !== e.atMin ? $t("{0} à {1} avant", { 0: leadText(e.atMin), 1: leadText(e.toMin) }) : $t("{0} avant", { 0: leadText(e.atMin) });
@@ -34,69 +28,14 @@ export function whenText(e: NutriEvent, D: number): string {
   if (rel <= 0) return e.toMin !== undefined ? $t("dès la fin, sous {0}", { 0: leadText(e.toMin - e.atMin) }) : $t("dès la fin");
   return $t("{0} après la fin", { 0: leadText(rel) });
 }
-const textIcon = (e: NutriEvent) => (e.id === 'b-caf' ? 'f-coffee' : e.id.endsWith('fluid') || isDrinkEv(e) ? 'f-droplet' : 'f-utensils');
 
-// ------------------------------------------------------------------ frise
+// ------------------------------------------------------------------ à emporter
 function FoodChip({ x, byId }: { x: Intake; byId: Map<string, BankFood> }) {
   const f = byId.get(x.foodId);
   return (
     <span className="nchip">
       <span className="nico"><Icon name={f ? foodIcon(f) : 'f-utensils'} size={18} /></span>
       <span className="nt"><b>{qtyText(x)}</b> {x.name}</span>
-    </span>
-  );
-}
-
-function StateBadge({ st }: { st: Check['state'] | null }) {
-  if (!st) return null;
-  return (
-    <span className="nstate" style={{ color: st === 'ok' ? 'var(--success-text)' : 'var(--warning-text)' }}>
-      <Icon name={st === 'ok' ? 'ok' : 'warn'} size={18} />{st === 'ok' ? $t("Apports atteints") : st === 'low' ? $t("Un peu juste") : $t("Au-dessus du conseil")}
-    </span>
-  );
-}
-
-function Node({ e, D, byId, bell, onBell, full, totals }: { e: NutriEvent; D: number; byId: Map<string, BankFood>; bell: boolean; onBell?: () => void; full: boolean; totals?: Intake[] }) {
-  if (!e.items.length && !e.text && !e.edited) return null;
-  if (!e.items.length && isSlotEv(e)) return null;
-  return (
-    <li className="nnode">
-      <span className="ntime">{whenText(e, D)}</span>
-      <div className="stack" style={{ gap: 4 }}>
-        <div className="nchips">
-          {e.items.map((x) => <FoodChip key={x.foodId} x={e.times ? scaleIntake(x, e.times) : x} byId={byId} />)}
-          {!e.items.length && e.text && <span className="nchip"><span className="nico"><Icon name={textIcon(e)} size={18} /></span><span className="nt">{e.text}</span></span>}
-        </div>
-        {e.times && <span className="t-caption c-moderate">{$t("au total, à répartir sur {0} h", { 0: e.times })}</span>}
-        {isDrinkEv(e) && e.items.length > 0 && <span className="t-caption c-moderate">{$t("par heure")}{totals && totals.length > 0 ? ' · ' + $t("au total : {0}", { 0: totals.map((t) => qtyText(t) + ' ' + t.name).join(' + ') }) : ''}</span>}
-        {full && (e.carbsG >= 1 || e.proteinG >= 1) && <span className="t-caption c-neutral">{[e.carbsG >= 1 ? $t("≈ {0} g de glucides", { 0: Math.round(e.carbsG) }) : '', e.proteinG >= 1 ? $t("≈ {0} g de protéines", { 0: Math.round(e.proteinG) }) : ''].filter(Boolean).join(' · ')}</span>}
-      </div>
-      {onBell ? <button type="button" className="icon-btn" aria-pressed={bell} aria-label={bell ? $t("Rappel programmé : modifier") : $t("Me notifier")} onClick={onBell} style={bell ? { color: 'var(--warning)' } : undefined}><Icon name="bell" size={22} /></button> : <span />}
-    </li>
-  );
-}
-
-function PhaseBlock({ plan, phase, bells, onBell, byId, checks, full }: { plan: NutriPlan; phase: NutriEvent['phase']; bells: Record<string, unknown>; onBell: (e: NutriEvent) => void; byId: Map<string, BankFood>; checks: Check[]; full: boolean }) {
-  const list = plan.events.filter((e) => e.phase === phase);
-  if (!list.length) return null;
-  return (
-    <section className="nphase" style={{ ['--ph' as string]: PHASE[phase].fg, ['--phbg' as string]: PHASE[phase].bg }} aria-label={PHASE[phase].label()}>
-      <header className="nhead"><span className="nname">{PHASE[phase].label()}</span><StateBadge st={phaseState(checks, phase)} /></header>
-      <ol className="nlist">
-        {list.map((e) => <Node key={e.id} e={e} D={plan.minutes} byId={byId} full={full} bell={!!e.bell && !!bells[e.bell]} onBell={e.bell && native.isApp() ? () => onBell(e) : undefined} totals={e.id === 'd-drink' || e.id === 'd-water' ? plan.during.shopping.filter((t) => e.items.some((i) => i.foodId === t.foodId)) : undefined} />)}
-      </ol>
-      {full && checks.filter((c) => c.phase === phase).map((c) => <CheckLine key={c.key} c={c} />)}
-    </section>
-  );
-}
-
-function CheckLine({ c }: { c: Check }) {
-  const range = c.lo === c.hi ? String(c.lo) : c.lo + '–' + c.hi;
-  const gap = c.state === 'low' ? $t(" · il manque ≈ {0} {1}", { 0: Math.round(c.lo - c.got), 1: c.unit }) : c.state === 'high' ? $t(" · en trop ≈ {0} {1}", { 0: Math.round(c.got - c.hi), 1: c.unit }) : '';
-  return (
-    <span className="t-caption" style={{ display: 'flex', gap: 6, alignItems: 'flex-start', color: c.state === 'ok' ? 'var(--success-text)' : 'var(--warning-text)' }}>
-      <Icon name={c.state === 'ok' ? 'ok' : 'warn'} size={16} style={{ flex: 'none', marginTop: 1 }} />
-      <span>{$t("{0} : {1} {2} (conseil {3} {2})", { 0: c.label, 1: c.got, 2: c.unit, 3: range })}{gap}</span>
     </span>
   );
 }
@@ -157,12 +96,9 @@ export function NutritionCard({ p }: { p: PlannedSession }) {
   const byId = new Map(resolveBank(data, true).map((f) => [f.id, f]));
   const n = nutritionForSession(data, d.refsAt(p.plannedDate), p, bank, today(), (id) => d.links.byPlanned.has(id));
   const opt = data.nutri[p.id] && !data.nutri[p.id].deleted ? data.nutri[p.id] : undefined;
-  const main = data.nutri.main && !data.nutri.main.deleted ? data.nutri.main : undefined;
-  const full = main?.detail === 'full';
   const bells = opt?.bells ?? {};
   const plan = n.plan;
   const mode = usePrefs().nutriMode;
-  const checks = plan ? checkPlan(plan) : [];
   const ring = (e: NutriEvent) => { setBellFor(e); bellSh.show(); };
   return (
     <InfoCard className="card g8 dspan-12" aria-label={$t("Alimentation")}>
@@ -191,11 +127,7 @@ export function NutritionCard({ p }: { p: PlannedSession }) {
               <div className="nchips">{plan.during.shopping.map((x) => <FoodChip key={x.foodId} x={x} byId={byId} />)}</div>
             </div>
           )}
-          <div className="ntl">
-            <PhaseBlock plan={plan} phase="before" bells={bells} onBell={ring} byId={byId} checks={checks} full={full} />
-            <PhaseBlock plan={plan} phase="during" bells={bells} onBell={ring} byId={byId} checks={checks} full={full} />
-            <PhaseBlock plan={plan} phase="after" bells={bells} onBell={ring} byId={byId} checks={checks} full={full} />
-          </div>
+          <NutritionView p={p} onBell={ring} bells={bells} />
           <button type="button" className="btn btn-tertiary" style={{ alignSelf: 'flex-start' }} aria-expanded={more} onClick={() => setMore(!more)}>{more ? $t("Masquer les hypothèses") : $t("Hypothèses et réglages de cette séance")}</button>
           {more && (
             <div className="stack" style={{ gap: 'var(--space-12)' }}>

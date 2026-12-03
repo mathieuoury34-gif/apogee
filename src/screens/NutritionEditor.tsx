@@ -1,9 +1,11 @@
-// « Adapter l'alimentation » : un éditeur visuel en trois onglets (Avant, Pendant, Après).
+// « Adapter l'alimentation » et vue de la carte : un éditeur visuel en trois onglets (Avant, Pendant, Après).
 // Chaque apport se lit sur une jauge (la zone verte est le conseil), le pendant se règle sur une frise du temps : on touche une prise,
-// on change son heure et ses aliments, on en ajoute une là où il y a un trou. Tout est recalculé à l'affichage ; seuls les choix sont enregistrés.
+// on change son heure et ses aliments, on en ajoute une là où il y a un trou. La carte de la séance affiche la même présentation sans les
+// boutons de réglage (`NutritionView`). Tout est recalculé à l'affichage ; seuls les choix sont enregistrés.
 import { $t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Segmented, Sheet, showToast } from '../ui/kit';
+import { native } from '../native/bridge';
 import { IntField } from '../ui/wheels';
 import { Icon } from '../ui/icons';
 import { useCalc } from '../data/store';
@@ -48,14 +50,14 @@ function Gauge({ c }: { c: Check }) {
 }
 
 /** Une ligne d'aliment : − / quantité / + et la corbeille. */
-function ItemRow({ x, f, onStep }: { x: Intake; f?: BankFood; onStep: (dir: 1 | -1) => void }) {
+function ItemRow({ x, f, onStep }: { x: Intake; f?: BankFood; onStep?: (dir: 1 | -1) => void }) {
   return (
     <div className="row" style={{ gap: 'var(--space-8)' }}>
       <span className="nico"><Icon name={f ? foodIcon(f) : 'f-utensils'} size={18} /></span>
       <span className="stack grow" style={{ gap: 0, minWidth: 0 }}><span className="t-strong ellipsis">{x.name}</span><span className="t-caption c-moderate">{Math.round(x.carbsG)} g</span></span>
-      <button type="button" className="icon-btn" aria-label={$t("Moins")} onClick={() => onStep(-1)}><Icon name="minus" size={20} /></button>
-      <span className="t-strong" style={{ minWidth: 56, textAlign: "center", whiteSpace: "nowrap" }}>{x.ml > 0 ? Math.round(x.ml / 10) * 10 + ' ml' : qtyText(x)}</span>
-      <button type="button" className="icon-btn" aria-label={$t("Plus")} onClick={() => onStep(1)}><Icon name="plus" size={20} /></button>
+      {onStep && <button type="button" className="icon-btn" aria-label={$t("Moins")} onClick={() => onStep(-1)}><Icon name="minus" size={20} /></button>}
+      <span className="t-strong" style={{ minWidth: onStep ? 56 : 0, textAlign: onStep ? "center" : "right", whiteSpace: "nowrap" }}>{x.ml > 0 ? Math.round(x.ml / 10) * 10 + ' ml' : qtyText(x)}</span>
+      {onStep && <button type="button" className="icon-btn" aria-label={$t("Plus")} onClick={() => onStep(1)}><Icon name="plus" size={20} /></button>}
     </div>
   );
 }
@@ -85,27 +87,28 @@ function Picker({ bank, cats, onPick }: { bank: BankFood[]; cats: string[]; onPi
 }
 
 /** Les aliments d'un moment (avant, après, boisson) : lignes réglables et ajout. */
-function EventItems({ e, bank, byId, cats, save, open }: { e: NutriEvent; bank: BankFood[]; byId: Map<string, BankFood>; cats: string[]; save: (list: Pick[]) => void; open?: boolean }) {
+function EventItems({ e, bank, byId, cats, save, open, ro }: { e: NutriEvent; bank: BankFood[]; byId: Map<string, BankFood>; cats: string[]; save: (list: Pick[]) => void; open?: boolean; ro?: boolean }) {
   const [adding, setAdding] = useState(!!open);
   const cur = asPicks(e);
   const step = (i: number, dir: 1 | -1) => { const l = cur.map((x) => ({ ...x })); const q = r3(l[i].qty + dir * ((f) => (f ? stepOf(f) : 1))(byId.get(l[i].foodId))); if (q < 0.04) l.splice(i, 1); else l[i].qty = q; save(l); };
   const add = (f: BankFood) => { const l = cur.map((x) => ({ ...x })); const ex = l.find((x) => x.foodId === f.id); if (ex) ex.qty = r3(ex.qty + stepOf(f)); else l.push({ foodId: f.id, qty: firstQty(f) }); save(l); };
   return (
     <div className="stack" style={{ gap: 'var(--space-8)' }}>
-      {e.items.map((x, i) => <ItemRow key={x.foodId} x={x} f={byId.get(x.foodId)} onStep={(d) => step(i, d)} />)}
+      {e.items.map((x, i) => <ItemRow key={x.foodId} x={x} f={byId.get(x.foodId)} onStep={ro ? undefined : (d) => step(i, d)} />)}
       {e.items.length === 0 && <span className="t-caption c-moderate">{e.text ?? $t("Aucun aliment")}</span>}
-      <button type="button" className="btn btn-tertiary" style={{ alignSelf: 'flex-start' }} aria-expanded={adding} onClick={() => setAdding(!adding)}><Icon name={adding ? 'close' : 'plus'} size={18} />{adding ? $t("Fermer") : $t("Ajouter un aliment")}</button>
-      {adding && <Picker bank={bank} cats={cats} onPick={add} />}
+      {!ro && <button type="button" className="btn btn-tertiary" style={{ alignSelf: 'flex-start' }} aria-expanded={adding} onClick={() => setAdding(!adding)}><Icon name={adding ? 'close' : 'plus'} size={18} />{adding ? $t("Fermer") : $t("Ajouter un aliment")}</button>}
+      {!ro && adding && <Picker bank={bank} cats={cats} onPick={add} />}
     </div>
   );
 }
 
 /** Heure d'un repas d'avant ou d'après : − / + par quarts d'heure. */
-function MealTime({ e, D, onChange }: { e: NutriEvent; D: number; onChange: (atMin: number) => void }) {
+function MealTime({ e, D, onChange }: { e: NutriEvent; D: number; onChange?: (atMin: number) => void }) {
   const before = e.phase === 'before';
   const label = before ? $t("{0} avant", { 0: leadText(e.atMin) }) : e.atMin - D <= 0 ? $t("dès la fin") : $t("{0} après la fin", { 0: leadText(e.atMin - D) });
   const lo = before ? -360 : D, hi = before ? -15 : D + 240;
-  const move = (dir: 1 | -1) => onChange(Math.min(hi, Math.max(lo, e.atMin + dir * 15)));
+  const move = (dir: 1 | -1) => onChange?.(Math.min(hi, Math.max(lo, e.atMin + dir * 15)));
+  if (!onChange) return <span className="row t-caption c-moderate" style={{ gap: 6 }}><Icon name="clock" size={16} />{label}</span>;
   return (
     <div className="row" style={{ gap: 'var(--space-8)' }}>
       <Icon name="clock" size={18} />
@@ -164,7 +167,8 @@ function IntakeLine({ plan, slots, legs, sel, onSel, byId }: { plan: NutriPlan; 
 }
 
 // ------------------------------------------------------------------ éditeur
-export function NutritionEditor({ p, sh }: { p: PlannedSession; sh: ReturnType<typeof useLocalSheet> }) {
+interface PanelProps { p: PlannedSession; sh?: ReturnType<typeof useLocalSheet>; ro?: boolean; onBell?: (e: NutriEvent) => void; bells?: Record<string, unknown> }
+function Panel({ p, sh, ro = false, onBell, bells }: PanelProps) {
   const { data, d } = useCalc();
   const bank = resolveBank(data);
   const byId = new Map(resolveBank(data, true).map((f) => [f.id, f]));
@@ -219,76 +223,99 @@ export function NutritionEditor({ p, sh }: { p: PlannedSession; sh: ReturnType<t
   const removeSlot = (e: NutriEvent) => { setNutriEdit(p.id, e.id, []); setSel(null); };
 
   const phaseChecks = (ph: Tab) => [...checks.filter((c) => c.phase === ph), ...(ph === 'during' && fluidCheck ? [fluidCheck] : [])];
-  const mealEvents = (ph: Tab) => plan.events.filter((e) => e.phase === ph && (e.id === 'b-meal' || e.id === 'a-prot' || e.id === 'a-meal' || e.id === 'a-fast'));
+  const mealEvents = (ph: Tab) => plan.events.filter((e) => e.phase === ph && (ro ? e.items.length > 0 || !!e.text : e.id === 'b-meal' || e.id === 'a-prot' || e.id === 'a-meal' || e.id === 'a-fast') && !(ph === 'during'));
   const canSlot = p.discipline !== 'STRENGTH' && D >= 20 && (legs.length === 0 || legs.some((l) => l.disc !== 'SWIM'));
   const slotLegs = legs.filter((l) => l.disc !== 'SWIM' && l.disc !== 'STRENGTH');
 
+  const body = (
+  <div className="stack" style={{ gap: 'var(--space-12)', paddingBottom: ro ? 0 : 'var(--space-16)' }}>
+    {phases.length > 1 && <Segmented<Tab> label={$t("Moment")} value={now} onChange={(v) => { setTab(v); setSel(null); }} options={phases.map((ph) => [ph, ph === 'before' ? $t("Avant") : ph === 'during' ? $t("Pendant") : $t("Après")] as [Tab, string])} />}
+
+    {now !== 'during' && (
+    <div className="stack" style={{ gap: 'var(--space-8)', padding: 'var(--space-12)', borderRadius: 'var(--radius-12)', background: 'var(--bg-grey-minimal)' }}>
+      {phaseChecks(now).length === 0 && <span className="t-caption c-moderate">{$t("Rien à contrôler pour cette séance.")}</span>}
+      {phaseChecks(now).map((c) => <Gauge key={c.key} c={c} />)}
+    </div>
+    )}
+
+    {now === 'during' && (
+      <>
+        {canSlot && (ro ? shown.length > 0 : true) && (
+          <div className="stack" style={{ gap: 'var(--space-8)' }}>
+            <IntakeLine plan={plan} slots={shown} legs={legs.length > 1 ? legs : []} sel={sel} onSel={setSel} byId={byId} />
+            {!ro && <div className="row wrap" style={{ gap: 'var(--space-8)' }}>
+              {slotLegs.length > 1
+                ? slotLegs.map((l) => <button key={String(l.k)} type="button" className="btn btn-secondary" style={{ height: 40 }} onClick={() => addSlot(l)}><Icon name="plus" size={18} />{$t("Prise")} · {l.disc ? DISCIPLINE_LABEL[l.disc] : ''}</button>)
+                : <button type="button" className="btn btn-secondary" style={{ height: 40 }} onClick={() => addSlot(slotLegs[0] ?? null)}><Icon name="plus" size={18} />{$t("Ajouter une prise")}</button>}
+            </div>}
+          </div>
+        )}
+        {ro && shown.length > 0 && (
+          <div className="ned-card" style={{ borderColor: PHASE_FG.during }}>
+            {shown.map((e) => (
+              <div key={e.id} className="stack" style={{ gap: 'var(--space-6)', paddingBottom: 'var(--space-6)', borderBottom: '1px dashed var(--border-minimal)', ...(sel === e.id ? { background: 'color-mix(in srgb, var(--d-STRENGTH) 10%, transparent)', borderRadius: 8 } : {}) }}>
+                <span className="row t-caption-strong c-neutral" style={{ gap: 6 }}><Icon name="clock" size={16} />{e.leg ? DISCIPLINE_LABEL[e.leg] + ' · ' : ''}{leadText(e.atMin)}</span>
+                {e.items.map((x) => <ItemRow key={x.foodId} x={x} f={byId.get(x.foodId)} />)}
+              </div>
+            ))}
+          </div>
+        )}
+        {!ro && selEv && (
+          <div className="ned-card" style={{ borderColor: PHASE_FG.during }} ref={(el: HTMLDivElement | null) => { if (el && lastSel.current !== selEv.id) { lastSel.current = selEv.id; el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }}>
+            <div className="between" style={{ gap: 8 }}>
+              <span className="t-strong">{selEv.leg ? DISCIPLINE_LABEL[selEv.leg] + ' · ' : ''}{$t("Prise")}</span>
+              <button type="button" className="icon-btn neutral" aria-label={$t("Retirer")} onClick={() => removeSlot(selEv)}><Icon name="trash" size={20} /></button>
+            </div>
+            <div className="row" style={{ gap: 'var(--space-8)', flexWrap: 'nowrap' }}>
+              <Icon name="clock" size={18} />
+              <button type="button" className="icon-btn" aria-label={$t("Plus tôt")} onClick={() => moveSlot(selEv, slotMinute(selEv.id) - 5)}><Icon name="minus" size={20} /></button>
+              <div style={{ flex: 1, minWidth: 0 }}><IntField label={$t("Minutes depuis le départ")} unit="min" value={slotMinute(selEv.id)} onChange={(v) => v !== null && moveSlot(selEv, v)} min={5} max={Math.max(5, lenOf(selEv.id) - 5)} /></div>
+              <button type="button" className="icon-btn" aria-label={$t("Plus tard")} onClick={() => moveSlot(selEv, slotMinute(selEv.id) + 5)}><Icon name="plus" size={20} /></button>
+            </div>
+            <EventItems key={selEv.id} e={selEv} bank={bank} byId={byId} cats={SLOT_CATS} save={(l) => save(selEv, l)} open={selEv.items.length === 0} />
+          </div>
+        )}
+        <div className="stack" style={{ gap: 'var(--space-8)', padding: 'var(--space-12)', borderRadius: 'var(--radius-12)', background: 'var(--bg-grey-minimal)' }}>
+          {phaseChecks('during').map((c) => <Gauge key={c.key} c={c} />)}
+        </div>
+        {drinks.map((e) => (
+          <div key={e.id} className="ned-card" style={{ borderColor: PHASE_FG.during }}>
+            <span className="t-strong">{e.leg ? DISCIPLINE_LABEL[e.leg] + ' · ' : ''}{$t("Boisson")} · {$t("par heure")}</span>
+            <EventItems e={e} bank={bank} byId={byId} cats={DRINK_CATS} save={(l) => save(e, l)} ro={ro} />
+          </div>
+        ))}
+      </>
+    )}
+
+    {now !== 'during' && mealEvents(now).map((e) => (
+      <div key={e.id} className="ned-card" style={{ borderColor: PHASE_FG[now] }}>
+        <div className="between" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <span className="t-strong">{e.title}{e.times ? ' · ' + $t("{0} fois", { 0: e.times }) : ''}</span>
+          <div className="row" style={{ gap: 'var(--space-8)' }}>
+            {(e.id === 'b-meal' || e.id === 'a-meal' || e.id === 'a-prot' || (ro && e.id !== 'a-fast')) && <MealTime e={e} D={D} onChange={ro ? undefined : (m) => setNutriTime(p.id, e.id, m)} />}
+            {ro && onBell && e.bell && native.isApp() && <button type="button" className="icon-btn" aria-pressed={!!bells?.[e.bell]} aria-label={bells?.[e.bell] ? $t("Rappel programmé : modifier") : $t("Me notifier")} onClick={() => onBell(e)} style={bells?.[e.bell] ? { color: 'var(--warning)' } : undefined}><Icon name="bell" size={22} /></button>}
+          </div>
+        </div>
+        <EventItems e={e} bank={bank} byId={byId} cats={now === 'before' ? ['before', 'sugar', 'fruit'] : ['after', 'before', 'sugar', 'fruit', 'drink']} save={(l) => save(e, l)} ro={ro} />
+      </div>
+    ))}
+    {now !== 'during' && mealEvents(now).length === 0 && <span className="t-caption c-moderate">{$t("Rien à prévoir à ce moment.")}</span>}
+  </div>
+  );
+  if (ro || !sh) return body;
   return (
     <Sheet title={$t("Adapter l’alimentation")} onClose={sh.hide} full head={<span className="t-caption c-moderate">{DISCIPLINE_LABEL[p.discipline]} · {duration(D * 60)}</span>}
       footer={<div className="row wrap" style={{ gap: 'var(--space-8)' }}>
         <button type="button" className="btn btn-primary grow" onClick={sh.hide}>{$t("Terminé")}</button>
         {hasEdits && <button type="button" className="btn btn-secondary" onClick={() => { setNutriEdit(p.id, null, null); setSel(null); showToast($t("Retour au calcul")); }}>{$t("Revenir au calcul")}</button>}
       </div>}>
-      <div className="stack" style={{ gap: 'var(--space-12)', paddingBottom: 'var(--space-16)' }}>
-        {phases.length > 1 && <Segmented<Tab> label={$t("Moment")} value={now} onChange={(v) => { setTab(v); setSel(null); }} options={phases.map((ph) => [ph, ph === 'before' ? $t("Avant") : ph === 'during' ? $t("Pendant") : $t("Après")] as [Tab, string])} />}
-
-        {now !== 'during' && (
-        <div className="stack" style={{ gap: 'var(--space-8)', padding: 'var(--space-12)', borderRadius: 'var(--radius-12)', background: 'var(--bg-grey-minimal)' }}>
-          {phaseChecks(now).length === 0 && <span className="t-caption c-moderate">{$t("Rien à contrôler pour cette séance.")}</span>}
-          {phaseChecks(now).map((c) => <Gauge key={c.key} c={c} />)}
-        </div>
-        )}
-
-        {now === 'during' && (
-          <>
-            {canSlot && (
-              <div className="stack" style={{ gap: 'var(--space-8)' }}>
-                <IntakeLine plan={plan} slots={shown} legs={legs.length > 1 ? legs : []} sel={sel} onSel={setSel} byId={byId} />
-                <div className="row wrap" style={{ gap: 'var(--space-8)' }}>
-                  {slotLegs.length > 1
-                    ? slotLegs.map((l) => <button key={String(l.k)} type="button" className="btn btn-secondary" style={{ height: 40 }} onClick={() => addSlot(l)}><Icon name="plus" size={18} />{$t("Prise")} · {l.disc ? DISCIPLINE_LABEL[l.disc] : ''}</button>)
-                    : <button type="button" className="btn btn-secondary" style={{ height: 40 }} onClick={() => addSlot(slotLegs[0] ?? null)}><Icon name="plus" size={18} />{$t("Ajouter une prise")}</button>}
-                </div>
-              </div>
-            )}
-            {selEv && (
-              <div className="ned-card" style={{ borderColor: PHASE_FG.during }} ref={(el: HTMLDivElement | null) => { if (el && lastSel.current !== selEv.id) { lastSel.current = selEv.id; el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }}>
-                <div className="between" style={{ gap: 8 }}>
-                  <span className="t-strong">{selEv.leg ? DISCIPLINE_LABEL[selEv.leg] + ' · ' : ''}{$t("Prise")}</span>
-                  <button type="button" className="icon-btn neutral" aria-label={$t("Retirer")} onClick={() => removeSlot(selEv)}><Icon name="trash" size={20} /></button>
-                </div>
-                <div className="row" style={{ gap: 'var(--space-8)', flexWrap: 'nowrap' }}>
-                  <Icon name="clock" size={18} />
-                  <button type="button" className="icon-btn" aria-label={$t("Plus tôt")} onClick={() => moveSlot(selEv, slotMinute(selEv.id) - 5)}><Icon name="minus" size={20} /></button>
-                  <div style={{ flex: 1, minWidth: 0 }}><IntField label={$t("Minutes depuis le départ")} unit="min" value={slotMinute(selEv.id)} onChange={(v) => v !== null && moveSlot(selEv, v)} min={5} max={Math.max(5, lenOf(selEv.id) - 5)} /></div>
-                  <button type="button" className="icon-btn" aria-label={$t("Plus tard")} onClick={() => moveSlot(selEv, slotMinute(selEv.id) + 5)}><Icon name="plus" size={20} /></button>
-                </div>
-                <EventItems key={selEv.id} e={selEv} bank={bank} byId={byId} cats={SLOT_CATS} save={(l) => save(selEv, l)} open={selEv.items.length === 0} />
-              </div>
-            )}
-            <div className="stack" style={{ gap: 'var(--space-8)', padding: 'var(--space-12)', borderRadius: 'var(--radius-12)', background: 'var(--bg-grey-minimal)' }}>
-              {phaseChecks('during').map((c) => <Gauge key={c.key} c={c} />)}
-            </div>
-            {drinks.map((e) => (
-              <div key={e.id} className="ned-card" style={{ borderColor: PHASE_FG.during }}>
-                <span className="t-strong">{e.leg ? DISCIPLINE_LABEL[e.leg] + ' · ' : ''}{$t("Boisson")} · {$t("par heure")}</span>
-                <EventItems e={e} bank={bank} byId={byId} cats={DRINK_CATS} save={(l) => save(e, l)} />
-              </div>
-            ))}
-          </>
-        )}
-
-        {now !== 'during' && mealEvents(now).map((e) => (
-          <div key={e.id} className="ned-card" style={{ borderColor: PHASE_FG[now] }}>
-            <div className="between" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <span className="t-strong">{e.title}{e.times ? ' · ' + $t("{0} fois", { 0: e.times }) : ''}</span>
-              {(e.id === 'b-meal' || e.id === 'a-meal' || e.id === 'a-prot') && <MealTime e={e} D={D} onChange={(m) => setNutriTime(p.id, e.id, m)} />}
-            </div>
-            <EventItems e={e} bank={bank} byId={byId} cats={now === 'before' ? ['before', 'sugar', 'fruit'] : ['after', 'before', 'sugar', 'fruit', 'drink']} save={(l) => save(e, l)} />
-          </div>
-        ))}
-        {now !== 'during' && mealEvents(now).length === 0 && <span className="t-caption c-moderate">{$t("Rien à prévoir à ce moment.")}</span>}
-      </div>
+      {body}
     </Sheet>
   );
 }
+
+/** La fenêtre « Adapter l’alimentation ». */
+export function NutritionEditor({ p, sh }: { p: PlannedSession; sh: ReturnType<typeof useLocalSheet> }) { return <Panel p={p} sh={sh} />; }
+
+/** Même présentation que l’éditeur, sans les boutons de réglage : onglets, jauges, frise des prises, aliments et quantités. */
+export function NutritionView({ p, onBell, bells }: { p: PlannedSession; onBell?: (e: NutriEvent) => void; bells?: Record<string, unknown> }) { return <Panel p={p} ro onBell={onBell} bells={bells} />; }
