@@ -45,7 +45,6 @@ export function useScrolled(threshold = 20): boolean {
 export function useUpdatedText(): string {
   const prefs = usePrefs();
   const sync = useSync();
-  if (native.hasHealth() && prefs.healthLastRun) return $t('Montre lue le {d}', { d: dateTimeFr(prefs.healthLastRun) });
   if (sync.user && sync.lastSync) return $t('Synchronisé le {d}', { d: dateTimeFr(sync.lastSync) });
   if (sync.user) return $t('Synchronisation…');
   return $t('Données enregistrées sur cet appareil');
@@ -54,7 +53,6 @@ export function useUpdatedText(): string {
 /** `brand` : sur téléphone le titre est remplacé par le logo et le mot « apogée » (l'ordinateur les a déjà dans la barre latérale). */
 export function AppHeader({ title, brand }: { title: string; brand?: boolean }) {
   const compact = useScrolled();
-  const updated = useUpdatedText();
   const health = useHealth();
   const sync = useSync();
   const busy = health.running || sync.state === 'syncing';
@@ -64,7 +62,6 @@ export function AppHeader({ title, brand }: { title: string; brand?: boolean }) 
       <div className="bar">
         <div className={'titles' + (brand ? ' brand' : '')}>
           {brand ? <h1 aria-label={title}><span className="mobile-only"><Logo size={25} /></span><span className="desktop-only">{title}</span></h1> : <h1>{title}</h1>}
-          {!brand && <span className="updated">{updated}</span>}
         </div>
         <div className="actions">
           {showRefresh && (

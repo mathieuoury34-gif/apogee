@@ -86,21 +86,16 @@ ul { list-style: none; margin: 0; padding: 0; }
 .c-reverse-muted { color: var(--text-reverse-muted); }
 
 /* ------------------------------------------------------------------ en-têtes */
-.app-header { position: sticky; top: calc(44px - var(--header-height)); z-index: 5; background: var(--bg-surface); padding: var(--safe-top) var(--space-6) 0 var(--screen-margin); }
-/* La hauteur de l'en-tête ne change jamais (sinon la page se décale et l'en-tête oscille) :
-   il défile de 20 px puis reste accroché ; seule sa partie basse (44 px) reste visible en mode compact. */
-.app-header .bar { height: var(--header-height); display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.app-header { position: sticky; top: 0; z-index: 5; background: var(--bg-surface); padding: var(--safe-top) var(--space-6) 0 var(--screen-margin); transition: box-shadow .25s ease; }
+/* Bandeau fixe dès le premier pixel : sa hauteur ne change jamais (la page ne se décale pas, rien n'oscille).
+   En défilant, seul le titre (ou le logo) rétrécit d'un cran, avec un léger effet élastique, et reste à gauche. */
+.app-header .bar { height: 56px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .app-header h1 { font: var(--type-h2); color: var(--text); }
-.app-header .updated { font: var(--type-caption); color: var(--text-moderate); }
-.app-header .titles { display: flex; flex-direction: column; min-width: 0; }
-.app-header .actions { display: flex; align-items: center; margin-left: auto; position: relative; z-index: 1; transition: transform .18s ease-out; }
-.app-header.compact .titles { position: absolute; left: 0; right: 0; top: calc(var(--safe-top) + var(--header-height) - 44px); height: 44px; justify-content: center; align-items: center; text-align: center; pointer-events: none; }
-.app-header.compact h1 { font: var(--type-h3); }
-/* Logo de l'Accueil : il reste à gauche quand l'en-tête se replie (pas de centrage). */
-.app-header.compact .titles.brand { left: var(--screen-margin); right: auto; align-items: flex-start; justify-content: center; text-align: left; }
-.app-header.compact .updated { display: none; }
-.app-header.compact .actions { transform: translateY(calc((var(--header-height) - 44px) / 2)); }
+.app-header .titles { display: flex; flex-direction: column; min-width: 0; transform-origin: left center; transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+.app-header .actions { display: flex; align-items: center; margin-left: auto; position: relative; z-index: 1; }
+.app-header.compact .titles { transform: scale(.86); }
 .app-header.compact { box-shadow: 0 1px 0 var(--divider-minimal); }
+@media (prefers-reduced-motion: reduce) { .app-header .titles { transition: none; } }
 .icon-btn { width: var(--touch-min); height: var(--touch-min); border: 0; border-radius: var(--radius-full); background: transparent; color: var(--primary-fg); display: flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; }
 .icon-btn:hover { background: var(--bg-hover); }
 .icon-btn.neutral { color: var(--text-neutral); }

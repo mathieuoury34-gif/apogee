@@ -55,6 +55,7 @@ Nouveau volet demandé par Mathieu (hors MVP d'origine, décision consignée au 
 - Bandeau « séances non réalisées durant les 7 derniers jours » supprimé. Accueil mobile : logo + « apogée » à la place d'« Aujourd'hui ». Interruptions : À venir (défaut) / Passées.
 - Accueil mobile : logo agrandi, mot « Apogée » avec A majuscule (composant `Logo`, donc aussi barre latérale et À propos) ; ligne « Montre lue le… » retirée sous le logo (elle reste dans Paramètres › Montre) ; le logo reste à gauche quand l'en-tête se replie en défilant (`.titles.brand`).
 - Accueil › Charge — 4 semaines : le panneau des valeurs du jour n'apparaît que pendant que le doigt est sur le graphe (`LoadChart`, `hover !== null`) ; le trait et le point restent sur aujourd'hui.
+- **En-tête des onglets (10/12, demande de Mathieu)** : bandeau fixe dès le premier pixel sur tous les onglets (`.app-header`, `top: 0`, hauteur constante 56 px) ; en défilant, seul le titre (ou le logo) rétrécit à 86 % avec une transition légèrement élastique et reste à gauche (plus de centrage) ; la ligne « Montre lue le… / Synchronisé le… » est retirée de tous les en-têtes (l'information est dans Paramètres), et « Montre lue » n'apparaît plus dans le pied de la barre latérale.
 - **Non testé sur le téléphone** : le geste retour et l'appui long ont été vérifiés en navigateur de bureau (souris), pas sur l'APK.
 
 ## 2 bis. Lots du 17/10/2026 (sélection de Mathieu, 19 améliorations)
