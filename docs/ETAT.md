@@ -53,7 +53,7 @@ Nouveau volet demandé par Mathieu (hors MVP d'origine, décision consignée au 
 - Alimentation, éditeur : appui long sur une prise pour la déplacer et la poser au relâchement ; appui sur la prise ou ailleurs = désélection ; − / + sautent par-dessus la prise voisine.
 - Point de la semaine : « Modifier » ouvre la saisie des courbes de capacité (Progression › Capacités).
 - Bandeau « séances non réalisées durant les 7 derniers jours » supprimé. Accueil mobile : logo + « apogée » à la place d'« Aujourd'hui ». Interruptions : À venir (défaut) / Passées.
-- Accueil mobile : logo agrandi, mot « Apogée » avec A majuscule (composant `Logo`, donc aussi barre latérale et À propos) ; ligne « Montre lue le… » retirée sous le logo (elle reste dans Paramètres › Montre).
+- Accueil mobile : logo agrandi, mot « Apogée » avec A majuscule (composant `Logo`, donc aussi barre latérale et À propos) ; ligne « Montre lue le… » retirée sous le logo (elle reste dans Paramètres › Montre) ; le logo reste à gauche quand l'en-tête se replie en défilant (`.titles.brand`).
 - **Non testé sur le téléphone** : le geste retour et l'appui long ont été vérifiés en navigateur de bureau (souris), pas sur l'APK.
 
 ## 2 bis. Lots du 17/10/2026 (sélection de Mathieu, 19 améliorations)

@@ -96,6 +96,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 .app-header .actions { display: flex; align-items: center; margin-left: auto; position: relative; z-index: 1; transition: transform .18s ease-out; }
 .app-header.compact .titles { position: absolute; left: 0; right: 0; top: calc(var(--safe-top) + var(--header-height) - 44px); height: 44px; justify-content: center; align-items: center; text-align: center; pointer-events: none; }
 .app-header.compact h1 { font: var(--type-h3); }
+/* Logo de l'Accueil : il reste à gauche quand l'en-tête se replie (pas de centrage). */
+.app-header.compact .titles.brand { left: var(--screen-margin); right: auto; align-items: flex-start; justify-content: center; text-align: left; }
 .app-header.compact .updated { display: none; }
 .app-header.compact .actions { transform: translateY(calc((var(--header-height) - 44px) / 2)); }
 .app-header.compact { box-shadow: 0 1px 0 var(--divider-minimal); }
