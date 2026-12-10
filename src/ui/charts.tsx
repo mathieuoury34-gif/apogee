@@ -85,12 +85,12 @@ export function LoadChart({ days, height = 150, compact = false }: { days: DayLo
       <div className="cross" style={{ top: T, height: B3 - T, left: X(h) }} />
       <span aria-hidden="true" className="marker-dot" style={{ background: 'var(--chart-fitness)', border: '2px solid var(--bg-surface)', left: X(h) - 5, top: Y(hd.fitness) - 5 }} />
       <div className="hit" style={{ width: W, height: B3 }} onPointerMove={(e) => setHover(hoverIndex(e, n))} onPointerDown={(e) => setHover(hoverIndex(e, n))} onPointerLeave={() => setHover(null)} />
-      <div role="status" className="tip" style={{ minWidth: 150, left: Math.min(Math.max(X(h) - 75, 0), W - 150), top: Y(hd.fitness) > 70 ? 6 : Math.min(B1 - 80, Y(hd.fitness) + 14) }}>
+      {hover !== null && <div role="status" className="tip" style={{ minWidth: 150, left: Math.min(Math.max(X(h) - 75, 0), W - 150), top: Y(hd.fitness) > 70 ? 6 : Math.min(B1 - 80, Y(hd.fitness) + 14) }}>
         <span className="t-caption-strong" style={{ color: 'var(--text-reverse)' }}>{dayMonth(hd.day)}{hd.interruptionFill ? $t(" · forfait") : ''}</span>
         <span className="t-caption c-reverse-muted">{$t("Charge")} {num(hd.load, 0)}{hd.estimated && hd.load ? $t(" (estimée)") : ''}</span>
         <span className="t-caption" style={{ color: 'var(--text-reverse)' }}>{$t("Fond")} {num(hd.fitness, 0)} {$t("· Fatigue")} {num(hd.fatigue, 0)}</span>
         <span className="t-caption-strong" style={{ color: hd.freshness >= 0 ? 'var(--brand-light-green)' : 'var(--text-reverse-muted)' }}>{$t("Fraîcheur")} {signed(hd.freshness, 0)}</span>
-      </div>
+      </div>}
     </div>
   );
 }
