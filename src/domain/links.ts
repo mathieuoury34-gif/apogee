@@ -152,3 +152,10 @@ export function findBrickSibling(data: AppData, actual: ActualSession, links?: L
   if (sib && pa && pa === pb && data.planned[pa]?.discipline === 'BRICK') return null;
   return sib;
 }
+
+/** Titre de la séance prévue rattachée (automatiquement ou à la main) à une séance réalisée ; `null` si aucune. Rien n'est stocké : le titre suit le rattachement. */
+export function linkedTitle(data: AppData, links: Links, actualId: string): string | null {
+  const id = links.byActual.get(actualId)?.plannedId;
+  const p = id ? data.planned[id] : undefined;
+  return p && !p.deleted ? p.title?.trim() || null : null;
+}

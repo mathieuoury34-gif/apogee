@@ -16,6 +16,7 @@ import { paceOf } from '../domain/stats';
 import type { ActualSession, PlannedSession } from '../domain/types';
 import { dateFr, dayLong, dayTitle, DISCIPLINE_LABEL, sessionLabel, distanceFor, duration, dvar, num, paceFor, relDays, signed, WD_LETTER, NBSP } from '../ui/format';
 import { useActualMenu, usePlannedMenu } from '../ui/menu';
+import { useActualLabel } from '../ui/useLabel';
 import { WelcomeCard } from './Welcome';
 import { HealthCard } from './Health';
 import { ActivityTiles } from './ActivityTiles';
@@ -24,7 +25,6 @@ import { CheckinCard } from './Wellness';
 /** Où mène chaque alerte de l'Accueil : directement à l'endroit qui permet d'agir. */
 const ALERT_LINK: Record<TrainingAlertCode, string> = {
   PENDING_RPE: '/seances?filtre=ressenti',
-  MISSED_SESSIONS: '/calendrier',
   RPE_HIGH_STREAK: '/seances',
   LOAD_RAMP: '/progression?ancre=charge-aigue',
   INJURY_LOAD: '/parametres/profil?ancre=blessures',
@@ -46,7 +46,7 @@ export function HomeScreen() {
 
   return (
     <div className="screen" data-screen="accueil">
-      <AppHeader title={$t("Aujourd’hui")} />
+      <AppHeader title={$t("Aujourd’hui")} brand />
       <ErrorBanner />
       <main className="content with-fab dgrid">
         {empty && <WelcomeCard className="dspan-12" />}
@@ -236,12 +236,13 @@ function TodayPlannedRow({ p }: { p: PlannedSession }) {
 
 function TodayDoneRow({ s }: { s: ActualSession }) {
   const { lp, sheet } = useActualMenu(s);
+  const label = useActualLabel();
   return (
     <li>
       <button type="button" className="row-btn" {...lp} onClick={() => navigate('/seances/' + s.id)}>
         <DiscIcon d={s.discipline} sub={s.subSport} />
         <span className="stack grow" style={{ minWidth: 0 }}>
-          <span className="t-strong ellipsis">{sessionLabel(s)}</span>
+          <span className="t-strong ellipsis">{label(s)}</span>
           <span className="t-caption" style={{ color: 'var(--success-text)' }}><Icon name="check" size={14} style={{ verticalAlign: '-2px' }} /> {$t("Réalisée")}{s.rpe ? $t(" · RPE {0}", { 0: s.rpe }) : ''}</span>
         </span>
         <span className="stack" style={{ alignItems: 'flex-end' }}>
@@ -257,6 +258,7 @@ function TodayDoneRow({ s }: { s: ActualSession }) {
 // ------------------------------------------------------------------ dernière séance
 function LastSessionCard({ s }: { s: ActualSession }) {
   const { data, d } = useCalc();
+  const label = useActualLabel();
   const r = reviewSession(data, d.loads, d.links, d.refsAt, s);
   const pace = paceOf(s);
   const ago = daysBetween(sessionDay(s), d.today);
@@ -268,7 +270,7 @@ function LastSessionCard({ s }: { s: ActualSession }) {
       <button type="button" className="row-btn" {...lp} onClick={() => navigate('/seances/' + s.id)}>
         <DiscIcon d={s.discipline} sub={s.subSport} />
         <span className="stack grow" style={{ minWidth: 0 }}>
-          <span className="t-strong">{sessionLabel(s)} · {duration(s.durationSec)}{s.distanceM ? ' · ' + distanceFor(s.distanceM, s.discipline) : ''}</span>
+          <span className="t-strong">{label(s)} · {duration(s.durationSec)}{s.distanceM ? ' · ' + distanceFor(s.distanceM, s.discipline) : ''}</span>
           <span className="t-caption c-moderate">{[pace ? paceFor(pace, s.discipline) : null, s.avgHrBpm ? num(s.avgHrBpm, 0) + NBSP + 'bpm' : null, d.loads.get(s.id)?.load != null ? $t("charge ") + num(d.loads.get(s.id)!.load!, 0) : null].filter(Boolean).join(' · ')}</span>
         </span>
         <Icon name="next" size={20} style={{ color: 'var(--text-moderate)' }} />

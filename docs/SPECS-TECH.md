@@ -263,7 +263,7 @@ poids sont renormalisés sur les composantes présentes. Paliers : `<25 Épuisé
   `> 1,15` plus chargée, `< 0,85` plus légère. Le verdict suit le **plan d'abord**, sinon les habitudes.
 - Dérive : interprétable seulement si séance ≥ **20 min**, plan rattaché, effort continu (pas de SET) ; alerte
   `HR_DRIFT_HIGH` si **> 8 %**.
-- Alertes d'accueil : `MISSED_SESSIONS` (prévus des 7 derniers jours sans réalisé, hors jours suspendus), `RPE_HIGH_STREAK`
+- Alertes d'accueil : `RPE_HIGH_STREAK`
   (3 dernières séances avec RPE ≥ **8**), `LOAD_RAMP` (ACWR **> 1,5**), `PENDING_RPE` (séances des 14 derniers jours en
   attente/provisoires).
 
@@ -675,3 +675,11 @@ prévisionnel ; alerte blessure ; estimation de VMA ; poids et sommeil ; ingesti
 ## Addendum 03/12/2026 (soir)
 - `ActivityTiles` : 4 tuiles (pas `--chart-4`, calories `--chart-1`, sommeil `--info` via `data.sleep[today]`, rapport de charge) ; grille 2 × 2.
 - `NutritionEditor.tsx` : `Panel({p, sh?, ro?, onBell?, bells?})` ; exports `NutritionEditor` (feuille, `ro=false`) et `NutritionView` (corps seul, `ro=true` : pas de −/+/corbeille/ajout/roulettes, liste des prises à la place de la fiche d'édition ; en `ro` les repas affichent aussi les événements texte). `Nutrition.tsx` : la carte rend `<NutritionView>` ; `PhaseBlock`, `Node`, `StateBadge`, `CheckLine` et le CSS `.ntl/.nphase/.nhead/.nname/.nstate/.nlist/.nnode/.ntime` supprimés. `Nutri.detail` n'est plus lu.
+
+## Lot du 10/12/2026 (interface)
+
+- **Titre d'une séance réalisée** : dérivé, jamais stocké. `domain/links.linkedTitle(data, links, actualId)` renvoie le titre de la séance prévue rattachée ; `ui/useLabel.useActualLabel()` = `sessionLabel(s, linkedTitle(...))`, avec l'ordre titre propre > titre de la séance prévue > sous-sport > discipline. Utilisé par l'Accueil, le Journal (ligne, bilan, recherche), le Coach et la feuille de la séance.
+- **Graphique plein écran** (`ui/sessionChart.tsx`, `ChartPanel`) : ouverture = `history.pushState({depth+1, chartFull})` ; `popstate` ferme le plein écran seulement ; le bouton Fermer appelle `history.back()`.
+- **Point de la semaine** : « Modifier » navigue vers `/progression/capacites?saisir=1&ancre=courbes-capacite` ; `CapacitiesTrendsCard` consomme `saisir` une seule fois (remplace l'URL) puis ouvre `CheckinSheet only="curves"`.
+- **Éditeur d'alimentation** (`NutritionEditor.tsx`, `IntakeLine`) : appui long (420 ms, mouvement < 10 px) sur une prise = déplacement ; capture du pointeur, pas de 5 min, borné au tronçon de l'enchaînement, défilement automatique à ≤ 48 px des bords, pose au relâchement (`moveSlot`, fusion si l'heure est occupée), guide vertical + bulle d'heure ; `touch-action: none` sur les prises. Un clic en dehors des boutons, champs, fiche et prises désélectionne. − / + (`stepSlot`) sautent par-dessus une prise voisine au lieu de fusionner.
+- **Alertes** : `MISSED_SESSIONS` supprimée (code, texte, lien, aide). **Interruptions** : deux vues À venir (défaut, fin ≥ aujourd'hui) / Passées. **En-tête Accueil** : logo + « apogée » sur téléphone (`AppHeader brand`), titre sur ordinateur (le logo est dans la barre latérale).

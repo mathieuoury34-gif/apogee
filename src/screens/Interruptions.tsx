@@ -2,7 +2,7 @@
 // peuvent remplacer la charge mesurée par un forfait quotidien.
 import { $t } from '../i18n';
 import { useState } from 'react';
-import { DatePicker, Empty, Sheet, SubHeader, Switch, showToast, Info } from '../ui/kit';
+import { DatePicker, Empty, Segmented, Sheet, SubHeader, Switch, showToast, Info } from '../ui/kit';
 import { Icon } from '../ui/icons';
 import { IntField } from '../ui/wheels';
 import { navigate, useRoute } from '../ui/router';
@@ -21,14 +21,20 @@ export function InterruptionsScreen() {
   const { data, d } = useCalc();
   const ask = route.query.get('nouvelle');
   const [edit, setEdit] = useState<Interruption | 'new' | null>(ask !== null ? 'new' : null);
-  const list = liveRecords(data.interruptions).sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
+  const [when, setWhen] = useState<'future' | 'past'>('future');
+  const all = liveRecords(data.interruptions);
+  // « À venir » = en cours ou pas encore commencée (la plus proche d'abord) ; « Passées » = terminée (la plus récente d'abord)
+  const list = when === 'future'
+    ? all.filter((i) => i.endDate >= d.today).sort((a, b) => (a.startDate < b.startDate ? -1 : 1))
+    : all.filter((i) => i.endDate < d.today).sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
   const remove = (i: Interruption) => { const snap = deleteInterruption(i.id); showToast($t("Interruption supprimée"), { undo: () => restore(snap) }); };
   return (
     <div className="screen" data-screen="interruptions">
       <SubHeader title={$t("Interruptions")} fallback="/calendrier" right={<button type="button" className="icon-btn" aria-label={$t("Nouvelle interruption")} onClick={() => setEdit('new')}><Icon name="plus" /></button>} />
       <main className="content stack-16 form-narrow-d">
-        <Info>{$t("Une interruption (blessure, voyage, charge externe comme un déménagement) suspend les rappels et les alertes de séances manquées. Une charge forfaitaire quotidienne peut remplacer la charge mesurée, pour que la forme de fond reflète la réalité.")}</Info>
-        {!list.length ? <Empty icon="pause" title={$t("Aucune interruption")} text={$t("Ajoute une période avec le bouton +.")} /> : (
+        <Info>{$t("Une interruption (blessure, voyage, charge externe comme un déménagement) suspend les rappels. Une charge forfaitaire quotidienne peut remplacer la charge mesurée, pour que la forme de fond reflète la réalité.")}</Info>
+        {all.length > 0 && <Segmented label={$t("Période")} value={when} onChange={setWhen} options={[['future', $t("À venir")], ['past', $t("Passées")]]} />}
+        {!list.length ? <Empty icon="pause" title={all.length ? (when === 'future' ? $t("Aucune interruption à venir") : $t("Aucune interruption passée")) : $t("Aucune interruption")} text={$t("Ajoute une période avec le bouton +.")} /> : (
           <ul className="tile-list divided card" style={{ padding: '0 var(--space-16)' }}>
             {list.map((i) => {
               const now = i.startDate <= d.today && d.today <= i.endDate;

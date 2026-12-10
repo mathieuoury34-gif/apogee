@@ -280,7 +280,7 @@ export function CheckinCard() {
     <InfoCard className="card g12" aria-label={$t("Point de la semaine")} data-anchor="point-semaine">
       <div className="between wrap" style={{ gap: 'var(--space-8)' }}>
         <h2>{$t("Point de la semaine")}<InfoToggle /></h2>
-        <button type="button" className="btn btn-secondary" style={{ height: 36 }} onClick={() => sheet.show()}>{st.done ? $t("Modifier") : $t("Remplir")}</button>
+        <button type="button" className="btn btn-secondary" style={{ height: 36 }} onClick={() => st.done ? navigate('/progression/capacites?saisir=1&ancre=courbes-capacite') : sheet.show()}>{st.done ? $t("Modifier") : $t("Remplir")}</button>
       </div>
       <div className="stack-4" data-checkin={st.done ? 'done' : 'todo'}>
         {st.done
@@ -427,6 +427,16 @@ export function CapacitiesTrendsCard() {
   const si = pick !== null && win.includes(pick) ? win.indexOf(pick) : Math.max(0, win.length - 1);
   const setSi = (i: number) => setPick(win[i] ?? null);
   const back = () => setPick(null);
+  // arrivée depuis « Modifier » du point de la semaine (`?saisir=1`) : ouvre la saisie, une seule fois
+  const route = useRoute();
+  const askInput = route.query.get('saisir') === '1';
+  useEffect(() => {
+    if (!askInput) return;
+    const q = new URLSearchParams(route.query); q.delete('saisir');
+    navigate(route.path + (q.toString() ? '?' + q.toString() : ''), { replace: true });
+    sheet.show();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askInput]);
   const hasThr = metricSeries(data, 'lthrBpm').length > 0 || metricSeries(data, 'lthPaceSecKm').length > 0;
   const watchRows = TRENDS.filter((t) => t.k === 'lthrBpm' ? hasThr : t.k === 'lthPaceSecKm' ? false : metricSeries(data, t.k).length > 0);
   return (

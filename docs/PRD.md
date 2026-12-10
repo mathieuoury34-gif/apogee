@@ -384,3 +384,7 @@ Mathieu demande que tous les fichiers d'échange (sauvegarde JSON, Excel, dossie
 ## Addendum 03/12/2026 (soir)
 - Accueil : quatre tuiles (pas en violet, calories, sommeil de la nuit précédente en bleu, rapport de charge) ; la tuile Sommeil ouvre la carte Sommeil de Progression › Santé.
 - Alimentation : la carte d'une séance a la même présentation que l'éditeur (onglets Avant / Pendant / Après, jauges avec zone conseillée, frise des prises, aliments et quantités) sans les boutons de réglage. Le réglage « Niveau de détail » disparaît. Dans le périmètre MVP existant (carte Alimentation).
+
+## Addendum 10/12/2026 — Retours d'usage (dans le périmètre)
+
+- Une séance réalisée rattachée à une séance prévue reprend son titre. L'éditeur d'alimentation se manipule au doigt (appui long pour déplacer une prise, appui ailleurs pour désélectionner). Le geste retour du téléphone ferme seulement le graphique plein écran. « Modifier » du Point de la semaine ouvre la saisie des courbes de capacité. Le bandeau « séances non réalisées » est supprimé (jugé inutile). Les interruptions se lisent en deux vues, à venir (par défaut) et passées. Aucune fonction nouvelle hors périmètre.

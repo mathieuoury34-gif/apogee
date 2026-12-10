@@ -122,7 +122,7 @@ function MealTime({ e, D, onChange }: { e: NutriEvent; D: number; onChange?: (at
 // ------------------------------------------------------------------ frise des prises
 interface LegSpan { k: number | null; disc: NutriEvent['leg'] | undefined; from: number; len: number }
 
-function IntakeLine({ plan, slots, legs, sel, onSel, byId }: { plan: NutriPlan; slots: NutriEvent[]; legs: LegSpan[]; sel: string | null; onSel: (id: string | null) => void; byId: Map<string, BankFood> }) {
+function IntakeLine({ plan, slots, legs, sel, onSel, onMove, byId }: { plan: NutriPlan; slots: NutriEvent[]; legs: LegSpan[]; sel: string | null; onSel: (id: string | null) => void; onMove?: (id: string, absMin: number) => void; byId: Map<string, BankFood> }) {
   const D = plan.minutes;
   const pct = (m: number) => Math.min(100, Math.max(0, (m / D) * 100));
   const step = D > 360 ? 120 : D > 180 ? 60 : D > 90 ? 30 : 15;
@@ -132,11 +132,83 @@ function IntakeLine({ plan, slots, legs, sel, onSel, byId }: { plan: NutriPlan; 
   const range = plan.during.carbsPerH;
   const brick = legs.length > 1;
   const box = useRef<HTMLDivElement>(null);
-  // la prise touchée vient au centre de la frise
+  const track = useRef<HTMLDivElement>(null);
+  // Déplacement par appui long : la prise se soulève, suit le doigt (par pas de 5 min) et se pose au relâchement.
+  const [drag, setDrag] = useState<{ id: string; min: number; merge: boolean } | null>(null);
+  const g = useRef<{ id: string; t: number | undefined; x: number; y: number; on: boolean; lastX: number; swallow: boolean; skipCenter: boolean }>({ id: '', t: undefined, x: 0, y: 0, on: false, lastX: 0, swallow: false, skipCenter: false });
+  const legFor = (id: string) => legs.find((l) => l.k === slotLeg(id));
+  const minuteAt = (clientX: number, id: string) => {
+    const r = track.current?.getBoundingClientRect();
+    if (!r || r.width <= 0) return 0;
+    const abs = ((clientX - r.left) / r.width) * D;
+    const L = legFor(id), from = L ? L.from : 0, len = L ? L.len : D;
+    return from + Math.min(len - 5, Math.max(5, Math.round((abs - from) / 5) * 5));
+  };
+  const mergesWith = (id: string, min: number) => {
+    const L = legFor(id);
+    const nid = slotId(min - (L ? L.from : 0), slotLeg(id));
+    return nid !== id && slots.some((e) => e.id === nid && e.items.length > 0);
+  };
+  const refresh = () => {
+    const id = g.current.id;
+    const m = minuteAt(g.current.lastX, id);
+    setDrag((d0) => (d0 && d0.min === m ? d0 : { id, min: m, merge: mergesWith(id, m) }));
+  };
+  const clearTimer = () => { if (g.current.t !== undefined) { clearTimeout(g.current.t); g.current.t = undefined; } };
+  // la prise touchée vient au centre de la frise (sauf pendant et juste après un déplacement au doigt)
   useEffect(() => {
+    if (g.current.skipCenter) { g.current.skipCenter = false; return; }
+    if (g.current.on) return;
     const el = box.current, mk = el?.querySelector<HTMLElement>('.ned-mk.on');
     if (el && mk) el.scrollTo({ left: mk.offsetLeft - el.clientWidth / 2 + mk.clientWidth / 2, behavior: 'smooth' });
   }, [sel]);
+  // près d'un bord, la frise défile toute seule pendant le glissé
+  const dragging = !!drag;
+  useEffect(() => {
+    if (!dragging) return;
+    let raf = 0;
+    const tick = () => {
+      const el = box.current;
+      if (el) {
+        const r = el.getBoundingClientRect(), x = g.current.lastX, edge = 48;
+        const v = x < r.left + edge ? -Math.ceil((r.left + edge - x) / 6) : x > r.right - edge ? Math.ceil((x - (r.right - edge)) / 6) : 0;
+        if (v) { el.scrollLeft += Math.max(-14, Math.min(14, v)); refresh(); }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragging]);
+  useEffect(() => () => clearTimer(), []);
+  const down = (e: React.PointerEvent<HTMLButtonElement>, id: string) => {
+    if (!onMove || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const el = e.currentTarget, pid = e.pointerId;
+    g.current.id = id; g.current.x = e.clientX; g.current.y = e.clientY; g.current.lastX = e.clientX; g.current.on = false;
+    clearTimer();
+    g.current.t = window.setTimeout(() => {
+      g.current.t = undefined; g.current.on = true;
+      try { el.setPointerCapture(pid); } catch { /* pointeur déjà relâché */ }
+      navigator.vibrate?.(15);
+      if (sel !== id) onSel(id);
+      setDrag({ id, min: minuteAt(g.current.lastX, id), merge: false });
+    }, 420);
+  };
+  const move = (e: React.PointerEvent<HTMLButtonElement>) => {
+    g.current.lastX = e.clientX;
+    if (!g.current.on) { if (g.current.t !== undefined && Math.hypot(e.clientX - g.current.x, e.clientY - g.current.y) > 10) clearTimer(); return; }
+    refresh();
+  };
+  const up = () => {
+    clearTimer();
+    if (!g.current.on) return;
+    g.current.on = false; g.current.swallow = true; g.current.skipCenter = true;
+    window.setTimeout(() => { g.current.swallow = false; }, 400);
+    const id = g.current.id, m = minuteAt(g.current.lastX, id);
+    setDrag(null);
+    onMove?.(id, m);
+  };
+  const cancel = () => { clearTimer(); if (g.current.on) { g.current.on = false; setDrag(null); } };
   return (
     <div className="ned-scroll" ref={box}>
     <div className="ned-line" aria-label={$t("Prises pendant la séance")} style={{ minWidth: Math.max(0, Math.round(D * 2.8)) }}>
@@ -146,13 +218,17 @@ function IntakeLine({ plan, slots, legs, sel, onSel, byId }: { plan: NutriPlan; 
           return <span key={c.fromMin} className={'ned-hour' + (st ? ' ' + st : '')} style={{ flex: c.toMin - c.fromMin }}>{c.toMin - c.fromMin >= 25 ? c.carbs + ' g' : ''}</span>;
         })}
       </div>
-      <div className="ned-track2">
+      <div className="ned-track2" ref={track}>
         {legs.length > 0 && legs.map((l) => <span key={String(l.k)} className="ned-leg" style={{ left: pct(l.from) + '%', width: pct(l.len) + '%' }}><i>{l.disc ? DISCIPLINE_LABEL[l.disc] : ''}</i></span>)}
+        {drag && <span className="ned-guide" style={{ left: pct(drag.min) + '%' }} aria-hidden="true"><b>{leadText(drag.min)}{drag.merge ? ' · ' + $t("fusion") : ''}</b></span>}
         {slots.map((e) => {
           const on = sel === e.id;
+          const lifted = drag?.id === e.id;
           const f = byId.get(e.items[0]?.foodId ?? '');
           return (
-            <button key={e.id} type="button" className={'ned-mk' + (on ? ' on' : '')} style={{ left: pct(e.atMin) + '%', zIndex: on ? 3 : 1 }} onClick={() => onSel(on ? null : e.id)} aria-pressed={on}
+            <button key={e.id} type="button" className={'ned-mk' + (on ? ' on' : '') + (lifted ? ' lift' : '') + (onMove ? ' mv' : '')} style={{ left: pct(lifted ? drag.min : e.atMin) + '%', zIndex: lifted ? 6 : on ? 3 : 1 }}
+              onClick={() => { if (g.current.swallow) { g.current.swallow = false; return; } onSel(on ? null : e.id); }} aria-pressed={on}
+              onPointerDown={(ev) => down(ev, e.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={(ev: React.MouseEvent) => ev.preventDefault()}
               aria-label={$t("Prise à {0}", { 0: leadText(e.atMin) })}>
               <Icon name={f ? foodIcon(f) : 'f-utensils'} size={16} />
               <span className="ned-mk-g">{Math.round(e.carbsG)}</span>
@@ -177,6 +253,19 @@ function Panel({ p, sh, ro = false, onBell, bells }: PanelProps) {
   const [tab, setTab] = useState<Tab | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const lastSel = useRef<string | null>(null);
+  // un appui ailleurs sur l'écran (hors boutons, champs, fiche de la prise et prises) désélectionne
+  const hasSel = !!sel;
+  useEffect(() => {
+    if (!hasSel) return;
+    const on = (ev: MouseEvent) => {
+      const t = ev.target as Element | null;
+      if (!t || !t.isConnected) return;
+      if (t.closest('button, input, select, textarea, a, label, [role="button"], [role="listbox"], .ned-card, .ned-mk')) return;
+      setSel(null);
+    };
+    document.addEventListener('click', on);
+    return () => document.removeEventListener('click', on);
+  }, [hasSel]);
   if (!plan) return null;
   const opt = data.nutri[p.id] && !data.nutri[p.id].deleted ? data.nutri[p.id] : undefined;
   const hasEdits = Object.keys(opt?.edits ?? {}).length > 0 || Object.keys(opt?.times ?? {}).length > 0;
@@ -220,6 +309,14 @@ function Panel({ p, sh, ro = false, onBell, bells }: PanelProps) {
     setNutriEdits(p.id, { [e.id]: [], [id]: merged });
     setSel(id);
   };
+  // − / + : la prise saute par-dessus une prise voisine au lieu de l'embarquer ; la fusion se fait seulement en la posant dessus au doigt
+  const stepSlot = (e: NutriEvent, dir: 1 | -1) => {
+    const len = lenOf(e.id), k = slotLeg(e.id);
+    let m = slotMinute(e.id) + dir * 5;
+    while (m >= 5 && m <= len - 5 && slots.some((x) => x.id !== e.id && x.items.length > 0 && x.id === slotId(m, k))) m += dir * 5;
+    if (m < 5 || m > len - 5) return;
+    moveSlot(e, m);
+  };
   const removeSlot = (e: NutriEvent) => { setNutriEdit(p.id, e.id, []); setSel(null); };
 
   const phaseChecks = (ph: Tab) => [...checks.filter((c) => c.phase === ph), ...(ph === 'during' && fluidCheck ? [fluidCheck] : [])];
@@ -242,7 +339,7 @@ function Panel({ p, sh, ro = false, onBell, bells }: PanelProps) {
       <>
         {canSlot && (ro ? shown.length > 0 : true) && (
           <div className="stack" style={{ gap: 'var(--space-8)' }}>
-            <IntakeLine plan={plan} slots={shown} legs={legs.length > 1 ? legs : []} sel={sel} onSel={setSel} byId={byId} />
+            <IntakeLine plan={plan} slots={shown} legs={legs.length > 1 ? legs : []} sel={sel} onSel={setSel} byId={byId} onMove={ro ? undefined : (id, abs) => { const ev = slots.find((x) => x.id === id); if (ev) moveSlot(ev, abs - (legOf(id)?.from ?? 0)); }} />
             {!ro && <div className="row wrap" style={{ gap: 'var(--space-8)' }}>
               {slotLegs.length > 1
                 ? slotLegs.map((l) => <button key={String(l.k)} type="button" className="btn btn-secondary" style={{ height: 40 }} onClick={() => addSlot(l)}><Icon name="plus" size={18} />{$t("Prise")} · {l.disc ? DISCIPLINE_LABEL[l.disc] : ''}</button>)
@@ -268,9 +365,9 @@ function Panel({ p, sh, ro = false, onBell, bells }: PanelProps) {
             </div>
             <div className="row" style={{ gap: 'var(--space-8)', flexWrap: 'nowrap' }}>
               <Icon name="clock" size={18} />
-              <button type="button" className="icon-btn" aria-label={$t("Plus tôt")} onClick={() => moveSlot(selEv, slotMinute(selEv.id) - 5)}><Icon name="minus" size={20} /></button>
+              <button type="button" className="icon-btn" aria-label={$t("Plus tôt")} onClick={() => stepSlot(selEv, -1)}><Icon name="minus" size={20} /></button>
               <div style={{ flex: 1, minWidth: 0 }}><IntField label={$t("Minutes depuis le départ")} unit="min" value={slotMinute(selEv.id)} onChange={(v) => v !== null && moveSlot(selEv, v)} min={5} max={Math.max(5, lenOf(selEv.id) - 5)} /></div>
-              <button type="button" className="icon-btn" aria-label={$t("Plus tard")} onClick={() => moveSlot(selEv, slotMinute(selEv.id) + 5)}><Icon name="plus" size={20} /></button>
+              <button type="button" className="icon-btn" aria-label={$t("Plus tard")} onClick={() => stepSlot(selEv, 1)}><Icon name="plus" size={20} /></button>
             </div>
             <EventItems key={selEv.id} e={selEv} bank={bank} byId={byId} cats={SLOT_CATS} save={(l) => save(selEv, l)} open={selEv.items.length === 0} />
           </div>

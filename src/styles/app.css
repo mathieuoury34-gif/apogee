@@ -845,6 +845,11 @@ input, textarea, select, [contenteditable="true"], pre, code, .help-f, .help-cod
 .ned-leg { position: absolute; bottom: 0; height: 4px; background: color-mix(in srgb, var(--primary-fg) 35%, transparent); font: var(--type-legal); line-height: 1; overflow: visible; white-space: nowrap; }
 .ned-mk { position: absolute; top: 4px; transform: translateX(-50%); display: grid; justify-items: center; gap: 1px; width: 34px; min-height: 48px; padding: 4px 0; border: 1.5px solid var(--border-moderate); border-radius: 10px; background: var(--bg-surface); color: var(--text); cursor: pointer; }
 .ned-mk.on { border-color: var(--primary-fg); background: color-mix(in srgb, var(--primary-fg) 14%, var(--bg-surface)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-fg) 30%, transparent); }
+.ned-mk.mv { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.ned-mk { transition: box-shadow .15s, transform .15s; }
+.ned-mk.lift { transform: translateX(-50%) translateY(-6px) scale(1.18); box-shadow: 0 8px 18px rgba(0,0,0,.28), 0 0 0 2px var(--primary-fg); transition: none; cursor: grabbing; }
+.ned-guide { position: absolute; top: -6px; bottom: 0; width: 2px; margin-left: -1px; background: var(--primary-fg); opacity: .75; pointer-events: none; z-index: 5; }
+.ned-guide b { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: var(--primary-fg); color: var(--bg-surface); font: var(--type-legal); font-weight: 700; }
 .ned-mk-g { font: var(--type-legal); font-weight: 700; line-height: 1; }
 .ned-axis { position: relative; height: 16px; margin: 0 14px; font: var(--type-legal); color: var(--text-moderate); }
 .ned-axis span { position: absolute; white-space: nowrap; }

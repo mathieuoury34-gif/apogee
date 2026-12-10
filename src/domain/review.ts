@@ -137,7 +137,7 @@ export function reviewSession(data: AppData, loads: Map<string, SessionLoad>, li
 }
 
 // ------------------------------------------------------------------ alertes de période (accueil)
-export type TrainingAlertCode = 'MISSED_SESSIONS' | 'RPE_HIGH_STREAK' | 'LOAD_RAMP' | 'PENDING_RPE' | 'INJURY_LOAD';
+export type TrainingAlertCode = 'RPE_HIGH_STREAK' | 'LOAD_RAMP' | 'PENDING_RPE' | 'INJURY_LOAD';
 export interface TrainingAlert { code: TrainingAlertCode; count: number; value?: number }
 
 export function suspendedDays(data: AppData, from: string, to: string): Set<string> {
@@ -162,10 +162,6 @@ export function trainingAlerts(data: AppData, links: Links, loads: Map<string, S
     const rising = (constat.acuteChronicRatio !== null && constat.acuteChronicRatio >= INJURY_RATIO) || (b > 0 && a / b - 1 >= INJURY_WEEK_RISE);
     if (rising) out.push({ code: 'INJURY_LOAD', count: active.length, value: constat.acuteChronicRatio ?? (b > 0 ? a / b : undefined) });
   }
-  const from = addDays(todayDay, -7), to = addDays(todayDay, -1);
-  const susp = suspendedDays(data, from, to);
-  const missed = liveRecords(data.planned).filter((p) => p.plannedDate >= from && p.plannedDate <= to && !links.byPlanned.has(p.id) && !susp.has(p.plannedDate)).length;
-  if (missed) out.push({ code: 'MISSED_SESSIONS', count: missed });
   const withRpe = liveRecords(data.actual).filter((s) => s.rpe !== null).sort((a, b) => (a.startAt < b.startAt ? 1 : -1)).slice(0, 3);
   if (withRpe.length === 3 && withRpe.every((s) => (s.rpe ?? 0) >= RPE_HIGH)) out.push({ code: 'RPE_HIGH_STREAK', count: 3 });
   if (constat.acuteChronicRatio !== null && constat.acuteChronicRatio > 1.5) out.push({ code: 'LOAD_RAMP', count: 0, value: constat.acuteChronicRatio });
@@ -178,7 +174,6 @@ export function trainingAlerts(data: AppData, links: Links, loads: Map<string, S
 }
 
 export const ALERT_TEXT: Record<TrainingAlertCode, (a: TrainingAlert) => string> = {
-  MISSED_SESSIONS: (a) => (a.count > 1 ? $t("{0} séances prévues non réalisées sur les 7 derniers jours.", { 0: a.count }) : $t("1 séance prévue non réalisée sur les 7 derniers jours.")),
   RPE_HIGH_STREAK: () => $t("3 séances de suite à ressenti élevé (RPE 8 ou plus)."),
   LOAD_RAMP: (a) => $t("Hausse de charge rapide : ratio aigu/chronique à {0} (au-delà de 1,5).", { 0: (a.value ?? 0).toFixed(2).replace('.', $t(",")) }),
   INJURY_LOAD: (a) => (a.count > 1 ? $t("{0} blessures actives et une charge récente qui monte : prudence sur les prochaines séances.", { 0: a.count }) : $t("Une blessure active et une charge récente qui monte : prudence sur les prochaines séances.")),

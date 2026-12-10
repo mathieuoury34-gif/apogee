@@ -226,6 +226,27 @@ export interface ChartPanelProps extends Omit<SessionChartProps, 'width' | 'heig
 export function ChartPanel(p: ChartPanelProps) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [full, setFull] = useState(false);
+  const pushed = useRef(false);
+  // Le plein écran prend sa propre entrée d'historique : le geste « retour » du téléphone le ferme sans quitter la séance.
+  const openFull = () => {
+    const dp = ((history.state as { depth?: number } | null)?.depth ?? 0) + 1;
+    history.pushState({ depth: dp, chartFull: true }, '');
+    pushed.current = true;
+    setFull(true);
+  };
+  const closeFull = () => {
+    if (pushed.current) { pushed.current = false; history.back(); }
+    setFull(false);
+  };
+  useEffect(() => {
+    if (!full) return;
+    const onPop = () => { pushed.current = false; setFull(false); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [full]);
+  useEffect(() => () => {
+    if (pushed.current && (history.state as { chartFull?: boolean } | null)?.chartFull) { pushed.current = false; history.back(); }
+  }, []);
   const [zones, setZones] = useState(false);
   const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
   useEffect(() => {
@@ -247,7 +268,7 @@ export function ChartPanel(p: ChartPanelProps) {
         <h3 className="t-strong">{p.title}</h3>
         <span className="row" style={{ gap: 4 }}>
           {p.bands && <button type="button" className="chip" aria-pressed={zones} onClick={() => setZones(!zones)}>{$t("Zones de FC")}</button>}
-          <button type="button" className="icon-btn" aria-label={$t("Plein écran")} onClick={() => setFull(true)}><Icon name="expand" size={18} /></button>
+          <button type="button" className="icon-btn" aria-label={$t("Plein écran")} onClick={openFull}><Icon name="expand" size={18} /></button>
         </span>
       </div>
       <div className="grid-2 heads">{p.heads.map((h) => <div key={h.label} className="kpi"><span className="t-h3">{h.value}</span><span className="label">{h.label}</span></div>)}</div>
@@ -256,7 +277,7 @@ export function ChartPanel(p: ChartPanelProps) {
       {full && (
         <div className="schart-full" style={portrait ? { width: win.h, height: win.w, left: win.w, top: 0, transform: 'rotate(90deg)', transformOrigin: 'top left' } : { left: 0, top: 0, width: win.w, height: win.h }} role="dialog" aria-label={p.title}>
           <div className="row between" style={{ padding: '10px 14px 0' }}>
-            <span className="row" style={{ gap: 8 }}><button type="button" className="icon-btn" aria-label={$t("Fermer")} onClick={() => setFull(false)}><Icon name="back" size={22} /></button><span className="t-strong">{p.title}</span></span>
+            <span className="row" style={{ gap: 8 }}><button type="button" className="icon-btn" aria-label={$t("Fermer")} onClick={closeFull}><Icon name="back" size={22} /></button><span className="t-strong">{p.title}</span></span>
             <span className="row" style={{ gap: 16 }}>{p.heads.map((h) => <span key={h.label} className="t-caption"><strong>{h.value}</strong> <span className="c-moderate">{h.label}</span></span>)}</span>
           </div>
           <div style={{ padding: '4px 10px 0' }}><SessionChart {...common} rotated={portrait} width={FW - 20} height={FH - 112} /></div>

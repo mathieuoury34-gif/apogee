@@ -1,6 +1,6 @@
 # ETAT — Apogée
 
-**Dernière mise à jour** 11 novembre 2026
+**Dernière mise à jour** 10 décembre 2026
 **Phase** Application **livrée et en usage** (web + APK), en finition. Dossier de documentation remis à plat le
 16/10/2026 pour pouvoir refaire l'application de zéro : `PRD.md` (quoi / pourquoi), `SPECS-TECH.md` (comment),
 `GUIDE-REPRISE.md` (par où recommencer), `HISTORIQUE-RN.md` (archive de l'ancienne version React Native),
@@ -45,6 +45,15 @@ Détail des écrans et fonctions : `PRD.md` §7 ; construction : `SPECS-TECH.md`
 Nouveau volet demandé par Mathieu (hors MVP d'origine, décision consignée au PRD) : carte **Alimentation** dans chaque séance prévue (schéma avant / pendant / après, aliments et quantités tirés de la banque, à emporter, hypothèses), **banque d'aliments** dans Paramètres › Alimentation, **rappels** (silencieux / toutes les séances / celles que je choisis, cloche par moment, avant à 7 h ou à l'heure donnée, après dès la réception de la séance). Voir `PRD.md` addendum 11/11 et `SPECS-TECH.md`. Garmin : pas de notification directe sur la montre (reprise des notifications du téléphone). Valeurs par défaut « ≈ à vérifier sur l'étiquette ». Retours du soir : frise à pictogrammes avec ✅ / ⚠️, éditeur des aliments (« Adapter »), intensités Facile / Modérée / Intense, récupération en une ligne, préférences (régime, favoris, récupération, détail), rubrique Aide › Alimentation. Tests : 75.
 
 **Alimentation v3 (12/11/2026)** : l'intensité module les quantités dans la fourchette du guide ; poids daté (une nouvelle pesée ne change pas les séances passées) ; **favoris exclusifs** (le calcul n'utilise que eux dès qu'il y en a un) ; eau après la séance sans pesée ; carte resserrée (titre + intensité + crayon sur une ligne, un seul « i » fermé, « À emporter » en premier, « Pendant » en violet) ; calendrier : icônes Actions / Liste de courses / Interruptions, avec **liste de courses de la semaine** (défilement d'une semaine à l'autre) ; banque : Préférences, Favoris, tiroir « Tous les produits » ; option « Récupération rapide » retirée. Aide mise à jour. **Correctifs du soir (11/11)** : la récupération rapide (4 h) n'est plus donnée qu'à la première séance du jour (ordre du calendrier) et plus du tout si l'autre séance du jour est déjà faite (avant, deux séances le même jour la recevaient toutes les deux, d'où des quantités énormes dans la liste de courses) ; liste de courses en fenêtre pleine hauteur avec en-tête fixe (plus de saut de taille d'une semaine à l'autre), quantités des portions multiples en unités (« 34 tranches ») ; « Revenir à cette semaine » devient une flèche à droite des trois icônes (semaine passée) ou à gauche (semaine future). **Correctifs de nuit (11/11)** : récupération rapide ramenée à 2 h par défaut (le guide va jusqu'à 4 h, trop lourd : plus de 300 g de glucides après une course) ; la semaine affichée est gardée dans l'entrée d'historique (retour d'une séance = même semaine, même si l'adresse perd son paramètre) ; Paramètres : tous les textes gris explicatifs retirés ; test : la liste de courses = somme exacte des cartes. **12/11** : les cartes comptent maintenant en pièces (« 6 tranches » au lieu de « 3× » pour un produit vendu par 2 tranches) et affichent les **totaux** (récupération : quantités totales « à répartir sur 2 h » au lieu de « toutes les heures, 2 fois » ; boisson : « par heure · au total : … ») pour que la somme des cartes soit lisiblement la liste de courses.
+
+## 2 quinquies. Lot du 10/12/2026 (demande de Mathieu)
+
+- Une séance réalisée rattachée automatiquement à une séance prévue en prend le titre (affichage seulement ; un titre saisi par Mathieu garde la priorité).
+- Courbe de FC en plein écran : le geste retour du téléphone ne ferme plus que le plein écran.
+- Alimentation, éditeur : appui long sur une prise pour la déplacer et la poser au relâchement ; appui sur la prise ou ailleurs = désélection ; − / + sautent par-dessus la prise voisine.
+- Point de la semaine : « Modifier » ouvre la saisie des courbes de capacité (Progression › Capacités).
+- Bandeau « séances non réalisées durant les 7 derniers jours » supprimé. Accueil mobile : logo + « apogée » à la place d'« Aujourd'hui ». Interruptions : À venir (défaut) / Passées.
+- **Non testé sur le téléphone** : le geste retour et l'appui long ont été vérifiés en navigateur de bureau (souris), pas sur l'APK.
 
 ## 2 bis. Lots du 17/10/2026 (sélection de Mathieu, 19 améliorations)
 

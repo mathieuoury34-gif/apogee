@@ -51,7 +51,8 @@ export function useUpdatedText(): string {
   return $t('Données enregistrées sur cet appareil');
 }
 
-export function AppHeader({ title }: { title: string }) {
+/** `brand` : sur téléphone le titre est remplacé par le logo et le mot « apogée » (l'ordinateur les a déjà dans la barre latérale). */
+export function AppHeader({ title, brand }: { title: string; brand?: boolean }) {
   const compact = useScrolled();
   const updated = useUpdatedText();
   const health = useHealth();
@@ -62,7 +63,7 @@ export function AppHeader({ title }: { title: string }) {
     <header className={'app-header' + (compact ? ' compact' : '')} data-component="AppHeader">
       <div className="bar">
         <div className="titles">
-          <h1>{title}</h1>
+          {brand ? <h1 aria-label={title}><span className="mobile-only"><Logo size={20} /></span><span className="desktop-only">{title}</span></h1> : <h1>{title}</h1>}
           <span className="updated">{updated}</span>
         </div>
         <div className="actions">

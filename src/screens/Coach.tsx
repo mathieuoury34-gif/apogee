@@ -5,6 +5,7 @@
 import { $t } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppHeader, ChipGroup, DiscIcon, Empty, ErrorBanner, Sheet, showToast, Info, InfoCard, InfoToggle } from '../ui/kit';
+import { useActualLabel } from '../ui/useLabel';
 import { Icon } from '../ui/icons';
 import { navigate, useRoute } from '../ui/router';
 import { getData, useCalc } from '../data/store';
@@ -99,12 +100,13 @@ export function CoachScreen() {
 }
 
 function SessionCheck({ s, on, onToggle, load }: { s: ActualSession; on: boolean; onToggle: () => void; load?: { load: number | null; method: keyof typeof METHOD_LABEL } }) {
+  const label = useActualLabel();
   return (
     <li>
       <label className="check-row">
         <input type="checkbox" checked={on} onChange={onToggle} />
         <DiscIcon d={s.discipline} sub={s.subSport} size={28} />
-        <span className="stack grow" style={{ minWidth: 0 }}><span className="t-caption-strong ellipsis">{sessionLabel(s)} · {dayTitle(sessionDay(s))}</span><span className="t-legal c-moderate">{duration(s.durationSec)}{s.rpe ? $t(" · RPE ") + s.rpe : $t(" · sans ressenti")}{s.comment ? $t(" · commentaire") : ''}</span></span>
+        <span className="stack grow" style={{ minWidth: 0 }}><span className="t-caption-strong ellipsis">{label(s)} · {dayTitle(sessionDay(s))}</span><span className="t-legal c-moderate">{duration(s.durationSec)}{s.rpe ? $t(" · RPE ") + s.rpe : $t(" · sans ressenti")}{s.comment ? $t(" · commentaire") : ''}</span></span>
         <span className="t-caption c-moderate nowrap">{load?.load !== null && load?.load !== undefined ? num(load.load, 0) : '—'}</span>
       </label>
     </li>

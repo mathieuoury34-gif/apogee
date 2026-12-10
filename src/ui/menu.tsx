@@ -119,7 +119,7 @@ function ActualSheet({ s, sh }: { s: ActualSession; sh: SheetCtl }) {
     showToast(title.trim() || (isOther && sub !== (s.subSport ?? null)) ? $t("Titre enregistré") : $t("Titre retiré"), { undo: () => restore(snap) });
   };
   return (
-    <Sheet title={sessionLabel(s)} onClose={sh.hide} head={<span className="t-caption c-moderate">{dayTitle(sessionDay(s))} · {DISCIPLINE_LABEL[s.discipline]}</span>}
+    <Sheet title={sessionLabel(s, plan?.title)} onClose={sh.hide} head={<span className="t-caption c-moderate">{dayTitle(sessionDay(s))} · {DISCIPLINE_LABEL[s.discipline]}</span>}
       footer={<button type="button" className="btn btn-primary block" disabled={!changed} onClick={save}>{$t("Enregistrer le titre")}</button>}>
       <div className="stack" style={{ gap: 'var(--space-4)', paddingBottom: 'var(--space-16)' }}>
         <label className="field"><span className="lbl">{$t("Titre")}</span>

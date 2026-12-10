@@ -7,13 +7,14 @@ import { AppHeader, ChipGroup, DatePicker, Segmented, DiscIcon, Empty, ErrorBann
 import { DistanceField, DurationField, IntField, MeterField, numOf } from '../ui/wheels';
 import { Donut, StepChart, WeekBars } from '../ui/charts';
 import { Icon } from '../ui/icons';
+import { useActualLabel } from '../ui/useLabel';
 import { useActualMenu } from '../ui/menu';
 import { back, navigate, openSheet, useRoute } from '../ui/router';
 import { useCalc } from '../data/store';
 import { addManualSessions, addPlannedBulk, brickDecision, deleteActual, editActual, restore, setFeedback, setManualLink } from '../data/actions';
 import { addDays, daysBetween, mondayOf, monthOf } from '../domain/dates';
 import { exerciseLabel } from '../domain/health';
-import { linkCandidates, findBrickSibling } from '../domain/links';
+import { linkCandidates, findBrickSibling, linkedTitle } from '../domain/links';
 import { liveRecords, METHOD_LABEL, sessionDay } from '../domain/load';
 import { TrainingEffectCard } from './Capacity';
 import { SessionAnalysis } from './SessionDetail';
@@ -72,7 +73,7 @@ export function JournalScreen() {
     if (!(filter === 'all' || (filter === 'rpe' ? !s.rpe : s.discipline === filter))) return false;
     if (!searching && ((since && sessionDay(s) < since) || sessionDay(s) > winEnd)) return false;
     if (!q) return true;
-    const hay = [s.title, s.comment, s.subSport, DISCIPLINE_LABEL[s.discipline], sessionDay(s), dateFr(sessionDay(s))].filter(Boolean).join(' ').toLowerCase();
+    const hay = [s.title, linkedTitle(data, d.links, s.id), s.comment, s.subSport, DISCIPLINE_LABEL[s.discipline], sessionDay(s), dateFr(sessionDay(s))].filter(Boolean).join(' ').toLowerCase();
     return q.split(/\s+/).every((w) => hay.includes(w));
   });
   const groups: { key: string; items: ActualSession[] }[] = [];
@@ -136,6 +137,7 @@ function SessionItem({ s, load, swiped, confirming, onSwipe, onOpen, onEdit, onD
   const moved = useRef(false);
   const pace = paceOf(s);
   const { lp, sheet } = useActualMenu(s);
+  const label = useActualLabel();
   return (
     <li className={'op-item' + (swiped ? ' swiped' : '')}>
       {swiped && (
@@ -144,14 +146,14 @@ function SessionItem({ s, load, swiped, confirming, onSwipe, onOpen, onEdit, onD
           <button type="button" className="del" onClick={onDelete}><Icon name={confirming ? 'check' : 'trash'} size={20} />{confirming ? $t("Confirmer") : $t("Supprimer")}</button>
         </span>
       )}
-      <button type="button" className="op-row" aria-label={`${sessionLabel(s)} du ${dateFr(sessionDay(s))}, ${duration(s.durationSec)}`}
+      <button type="button" className="op-row" aria-label={`${label(s)} du ${dateFr(sessionDay(s))}, ${duration(s.durationSec)}`}
         onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY }; moved.current = false; lp.onPointerDown(e); }}
         onPointerUp={lp.onPointerUp} onPointerCancel={lp.onPointerCancel} onPointerLeave={lp.onPointerLeave} onContextMenu={lp.onContextMenu} onClickCapture={lp.onClickCapture}
         onPointerMove={(e) => { lp.onPointerMove(e); if (!start.current) return; const dx = e.clientX - start.current.x, dy = e.clientY - start.current.y; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { moved.current = true; onSwipe(dx < 0); start.current = null; } }}
         onClick={() => { if (moved.current) { moved.current = false; return; } if (swiped) onSwipe(false); else onOpen(); }}>
         <DiscIcon d={s.discipline} sub={s.subSport} />
         <span className="stack" style={{ minWidth: 0 }}>
-          <span className="t-strong ellipsis">{sessionLabel(s)} · {dayTitle(sessionDay(s))}</span>
+          <span className="t-strong ellipsis">{label(s)} · {dayTitle(sessionDay(s))}</span>
           <span className="t-caption c-moderate ellipsis">{[s.distanceM && s.discipline !== 'STRENGTH' ? distanceFor(s.distanceM, s.discipline) : null, pace ? paceFor(pace, s.discipline) : null, s.avgHrBpm ? num(s.avgHrBpm, 0) + NBSP + 'bpm' : null, s.elevationGainM && (s.discipline === 'RUN' || s.discipline === 'BIKE') ? elevation(s.elevationGainM) : null, s.source === 'manual' ? 'saisie' : null].filter(Boolean).join(' · ') || exerciseLabel(s.rawExerciseType)}</span>
           {!s.rpe && <span className="t-legal" style={{ color: 'var(--warning-text)' }}>{$t("Ressenti à noter")}</span>}
         </span>
@@ -169,6 +171,7 @@ function SessionItem({ s, load, swiped, confirming, onSwipe, onOpen, onEdit, onD
 export function ReviewScreen({ id }: { id: string }) {
   const route = useRoute();
   const { data, d } = useCalc();
+  const label = useActualLabel();
   const s = data.actual[id];
   const [editing, setEditing] = useState(route.query.get('modifier') === '1');
   const [linkOpen, setLinkOpen] = useState(false);
@@ -195,7 +198,7 @@ export function ReviewScreen({ id }: { id: string }) {
           <div className="row" style={{ gap: 'var(--space-12)' }}>
             <DiscIcon d={s.discipline} sub={s.subSport} size={48} />
             <span className="stack grow" style={{ minWidth: 0 }}>
-              <span className="t-h3">{sessionLabel(s)}</span>
+              <span className="t-h3">{label(s)}</span>
               <span className="t-caption c-moderate">{dayTitle(day)} {day.slice(0, 4)}{s.source === 'health' ? ' · ' + timeOf(s.startAt, s.zoneOffsetMinutes) : ''} · {s.source === 'manual' ? $t("saisie à la main") : $t("montre · ") + exerciseLabel(s.rawExerciseType)}</span>
             </span>
             <InfoToggle />
