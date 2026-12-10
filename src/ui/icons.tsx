@@ -151,7 +151,7 @@ export function Logo({ size = 18 }: { size?: number }) {
   return (
     <span className="logo" style={{ fontSize: size, lineHeight: 1 }}>
       <LogoMark size={size * 1.6} />
-      <span className="logo-word">apogée</span>
+      <span className="logo-word">Apogée</span>
     </span>
   );
 }
